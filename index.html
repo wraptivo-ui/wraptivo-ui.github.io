@@ -371,17 +371,17 @@ td.barc{position:relative}
     <div class="card"><h2>Кто имеет доступ</h2><div id="uList"></div></div>
     <div class="card hide" id="botCard">
       <h2>Telegram-бот</h2>
-      <p class="sub">Бот читает в группе сообщения по шаблону и сам записывает нарушения в журнал (с пометкой «Telegram»). Шаблон: <span class="mono">#н [дата] [филиал] код ФИО [кол-во] [комментарий]</span>, например <span class="mono">#н Ц-1 1.01 Абдуллаев Мухамад 2 опоздал</span>. ФИО с пропущенной или лишней буквой бот понимает сам. Каждая строка — отдельное нарушение.</p>
-      <div class="bar" style="align-items:end;margin-bottom:8px">
-        <label>Кто может записывать через бота<select id="botMode"><option value="linked">Только привязанные (Telegram ID ниже в таблице)</option><option value="any">Любой участник группы</option></select></label>
-        <div id="botChat" style="padding-bottom:6px"></div>
+      <p class="sub">Бот читает в группе сообщения по шаблону и сам записывает нарушения в журнал (с пометкой «Telegram»). Записывать может любой участник привязанной группы. Шаблон: <span class="mono">#н [дата] [филиал] код ФИО [кол-во] [комментарий]</span>, например <span class="mono">#н Ц-1 1.01 Абдуллаев Мухамад 2 опоздал</span>. ФИО с пропущенной или лишней буквой бот понимает сам. Каждая строка — отдельное нарушение.</p>
+      <div class="bar" style="align-items:center;margin-bottom:8px;gap:12px">
+        <div id="botChat"></div>
+        <div id="botCode"></div>
       </div>
       <details class="hint"><summary>Как подключить (один раз)</summary><ol class="sub" style="margin:6px 0 0;padding-left:18px">
         <li>В Telegram у @BotFather: <b>/newbot</b> → имя → получите токен. Там же <b>/setprivacy</b> → бот → <b>Disable</b>.</li>
-        <li>Токен вставьте в Supabase: проект → Edge Functions → Secrets → секрет <b>TG_BOT_TOKEN</b>.</li>
+        <li>Токен вставьте в Supabase: <a href="https://supabase.com/dashboard/project/ethxczunntvaoalkbuus/functions/secrets" target="_blank" rel="noopener">Edge Functions → Secrets</a>, имя секрета <b>TG_BOT_TOKEN</b>.</li>
         <li>Откройте ссылку <a id="botSetup" target="_blank" rel="noopener">«Включить бота»</a> — должно появиться «Готово! Бот подключён».</li>
-        <li>Добавьте бота в группу. Каждый, кто будет писать, отправляет боту <b>/id</b> — впишите этот номер в колонку «Telegram ID» в таблице выше.</li>
-        <li>Владелец или админ отправляет в группе <b>/bind</b> — группа привязана. Подсказка по шаблону в группе: <b>/help</b>.</li>
+        <li>Добавьте бота в группу. Нажмите здесь «Получить код привязки» и отправьте в группе <b>/bind КОД</b>. Код одноразовый.</li>
+        <li>Подсказка по шаблону в группе: <b>/help</b>.</li>
       </ol></details>
       <div id="botMsg"></div>
     </div>
@@ -967,20 +967,17 @@ async function createPinUser({name,role,branches:br}){const pin=newPin();const c
   const{error:e1}=await sb.from('app_users').insert({email:cr.email,display_name:name,role,branches:br,pin,login_type:'code',active:true});if(e1)throw e1;
   const{error:e2}=await tmpClient().auth.signUp(cr);if(e2){await sb.from('app_users').delete().eq('email',cr.email);throw e2}
   return pin}
-function tgCell(u,guard){if(guard)return h('span',{class:'muted',text:u.tg_user_id?'привязан':'—'});const i=h('input',{type:'text',inputmode:'numeric',value:u.tg_user_id??'',placeholder:'напр. 123456789',style:'width:130px','aria-label':'Telegram ID'});
-  i.addEventListener('change',async()=>{const t=i.value.trim();if(t&&!/^\d{5,15}$/.test(t)){i.style.borderColor='var(--bad)';msg('uMsg','Telegram ID — только цифры. Человек узнаёт его, отправив боту /id.','bad');return}
-    if(t&&users.some(x=>x.email!==u.email&&String(x.tg_user_id)===t)){i.style.borderColor='var(--bad)';msg('uMsg','Этот Telegram ID уже привязан к другому человеку.','bad');return}
-    const{error}=await sb.from('app_users').update({tg_user_id:t?+t:null}).eq('email',u.email);if(error){i.style.borderColor='var(--bad)';msg('uMsg',errText(error),'bad')}else{u.tg_user_id=t?+t:null;i.style.borderColor='';msg('uMsg','Telegram '+(t?'привязан':'отвязан')+': '+(u.display_name||u.email),'ok')}});return i}
 const BOT_URL=SB_URL+'/functions/v1/tg-bot';
-function renderBot(){const c=$('botCard');c.classList.toggle('hide',!isTrueOwner()&&myRole!=='admin');if(c.classList.contains('hide'))return;
-  $('botMode').value=gcfg.tg_mode||'linked';$('botMode').disabled=!isEditor();
-  $('botChat').replaceChildren(gcfg.tg_chat_id?h('span',{},h('span',{class:'pill l1',text:'группа привязана'}),' ',h('span',{class:'muted',text:'ID '+gcfg.tg_chat_id}),' ',isEditor()?delBtn(async()=>{const{error}=await sb.from('settings').update({tg_chat_id:null}).eq('id',1);if(error)return msg('botMsg',errText(error),'bad');gcfg.tg_chat_id=null;renderBot();msg('botMsg','Группа отвязана. Чтобы привязать снова — отправьте /bind в нужной группе.','ok')},'Отвязать'):''):h('span',{class:'pill l3',text:'группа не привязана — отправьте /bind в группе'}));
+function renderBot(){const c=$('botCard');c.classList.toggle('hide',!can('tab_access'));if(c.classList.contains('hide'))return;
+  $('botChat').replaceChildren(gcfg.tg_chat_id?h('span',{},h('span',{class:'pill l1',text:'группа привязана'}),' ',isEditor()?delBtn(async()=>{const{error}=await sb.from('settings').update({tg_chat_id:null}).eq('id',1);if(error)return msg('botMsg',errText(error),'bad');gcfg.tg_chat_id=null;renderBot();msg('botMsg','Группа отвязана. Чтобы привязать снова — получите код и отправьте /bind КОД в нужной группе.','ok')},'Отвязать'):''):h('span',{class:'pill l3',text:'группа не привязана'}));
+  $('botCode').replaceChildren(h('button',{class:'ghost',type:'button',text:gcfg.tg_chat_id?'Привязать другую группу':'Получить код привязки',onclick:async ev=>{ev.target.disabled=true;const a=new Uint32Array(1);crypto.getRandomValues(a);const code=String(100000+a[0]%900000);
+    const{error}=await sb.from('bot_secrets').update({bind_code:code,updated_at:new Date().toISOString()}).eq('id',1);ev.target.disabled=false;if(error)return msg('botMsg',errText(error),'bad');
+    $('botCode').replaceChildren(h('span',{},'Отправьте в группе: ',h('b',{class:'mono',style:'font-size:16px',text:'/bind '+code}),h('span',{class:'muted',text:'  (код одноразовый)'})))}}));
   $('botSetup').href=BOT_URL+'?setup=1'}
-$('botMode').addEventListener('change',async()=>{const v=$('botMode').value;const{error}=await sb.from('settings').update({tg_mode:v}).eq('id',1);if(error){msg('botMsg',errText(error),'bad');$('botMode').value=gcfg.tg_mode||'linked';return}gcfg.tg_mode=v;msg('botMsg','Сохранено.','ok')});
 const roleAllowed=k=>k!=='owner'&&(isTrueOwner()||(k==='admin'?can('users_admins'):can('users_staff')));
 function renderAccess(){if(!isOwner())return;renderBot();for(const o of $('uRole').options)o.hidden=o.disabled=!roleAllowed(o.value);if(!roleAllowed($('uRole').value)){const f=[...$('uRole').options].find(o=>!o.disabled);if(f)$('uRole').value=f.value}$('uForm').classList.toggle('hide',![...$('uRole').options].some(o=>!o.disabled));renderPerms();getNewBr=brPicker($('uBranches'),null);
   const sorted=[...users].sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:(a.display_name||'').localeCompare(b.display_name||'','ru')));
-  $('uList').replaceChildren(tbl(['Имя','Доступ','Филиалы','Код','Telegram ID','Статус',''],sorted.map(u=>{const self=u.email===me.email.toLowerCase();const isCode=u.login_type==='code';const guard=!isTrueOwner()&&(u.role==='owner'||(u.role==='admin'?!can('users_admins'):!can('users_staff')));
+  $('uList').replaceChildren(tbl(['Имя','Доступ','Филиалы','Код','Статус',''],sorted.map(u=>{const self=u.email===me.email.toLowerCase();const isCode=u.login_type==='code';const guard=!isTrueOwner()&&(u.role==='owner'||(u.role==='admin'?!can('users_admins'):!can('users_staff')));
     const locked=self||guard||u.role==='owner';const role=h('select',{disabled:locked},...Object.entries(ROLES).filter(([k])=>k===u.role||roleAllowed(k)).map(([k,v])=>h('option',{value:k,text:v})));role.value=u.role;
     role.addEventListener('change',async()=>{const{error}=await sb.from('app_users').update({role:role.value}).eq('email',u.email);if(error){role.value=u.role;msg('uMsg',errText(error),'bad')}else u.role=role.value});
     let brCell;if(u.role==='owner'||u.role==='admin')brCell=h('span',{class:'muted',text:'все'});else{const box=h('div',{class:'chips'});const get=brPicker(box,Array.isArray(u.branches)&&u.branches.length?u.branches:null);
@@ -988,7 +985,7 @@ function renderAccess(){if(!isOwner())return;renderBot();for(const o of $('uRole
     const newCode=isCode&&!guard?delBtn(async b=>{b.disabled=true;try{const pin=await createPinUser({name:u.display_name||'',role:u.role,branches:u.branches});await sb.from('app_users').delete().eq('email',u.email);showCode(u.display_name||'',pin);await loadUsers();renderAccess()}catch(err){b.disabled=false;msg('uMsg',authErr(err),'bad')}},'Новый код'):'';
     const act=self?h('span',{class:'pill',text:'это вы'}):guard?'':h('button',{class:'mini',type:'button',text:u.active?'Отключить':'Включить',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('app_users').update({active:!u.active}).eq('email',u.email);if(error){ev.target.disabled=false;msg('uMsg',errText(error),'bad')}else{u.active=!u.active;renderAccess()}}});
     return h('tr',{class:u.active?'':'lv3'},h('td',{},h('b',{text:u.display_name||ROLES[u.role]||''}),h('span',{class:'sm',text:guard?(u.role==='owner'?'владелец — изменить нельзя':'менять вам не разрешено'):isCode?'вход по коду':u.email})),h('td',{},role),h('td',{},brCell),
-      h('td',{},guard?h('span',{class:'muted',text:'скрыт'}):isCode?h('span',{class:'code',text:u.pin||'—'}):h('span',{class:'muted',text:'email'})),h('td',{},tgCell(u,guard)),h('td',{},u.active?h('span',{class:'pill l1',text:'активен'}):h('span',{class:'pill l3',text:'отключён'})),
+      h('td',{},guard?h('span',{class:'muted',text:'скрыт'}):isCode?h('span',{class:'code',text:u.pin||'—'}):h('span',{class:'muted',text:'email'})),h('td',{},u.active?h('span',{class:'pill l1',text:'активен'}):h('span',{class:'pill l3',text:'отключён'})),
       h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},newCode,act,(self||guard)?'':delBtn(async()=>{const{error}=await sb.from('app_users').delete().eq('email',u.email);if(error)msg('uMsg',errText(error),'bad');else{users=users.filter(x=>x.email!==u.email);renderAccess()}}))))})))}
 let permDraft=null;
 function renderPerms(){const card=$('pCard');card.classList.toggle('hide',!isTrueOwner());if(!isTrueOwner())return;
