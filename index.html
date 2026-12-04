@@ -446,7 +446,7 @@ tick();setInterval(tick,15000);
 const tabs=[...document.querySelectorAll('#tabs button')];
 const SECTIONS=['journal','totals','rating','violators','staff','catalog','access','history'];
 function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can('tab_'+b.dataset.t))}
-function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history'].includes(t));try{history.replaceState(null,'','#'+t)}catch{}}
+function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators'].includes(t));try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
