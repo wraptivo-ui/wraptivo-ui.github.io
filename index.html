@@ -114,6 +114,7 @@ details summary{cursor:pointer}
 .calc label{width:150px}.calc .res b{font:800 20px Montserrat,var(--font)}
 .combo{position:relative;display:grid;gap:4px;min-width:0}
 .combo>label{display:block}
+table.perm td.c,table.perm th.c{text-align:center;width:120px}table.perm input{width:18px;height:18px;accent-color:var(--accent)}table.perm tr.grp td{background:var(--surface2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
 .vslot{display:grid;grid-template-columns:1fr 78px;gap:8px;align-items:end;min-width:0}
 .pop{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -8px rgba(0,0,0,.35);max-height:min(75vh,640px);overflow:auto;overscroll-behavior:contain}
@@ -343,13 +344,20 @@ td.barc{position:relative}
       <p class="sub">Каждому сотруднику — свой код из 8 цифр. Код видит только владелец. Удалили или отключили код — вход по нему сразу перестаёт работать.</p>
       <div class="fgrid">
         <label>Имя<input id="uName" placeholder="Каримова Н." required></label>
-        <label>Доступ<select id="uRole"><option value="admin">Админ — полный доступ, как у владельца</option><option value="inspector">Управляющий — записывает нарушения</option><option value="viewer">Просмотр — только смотрит</option></select></label>
+        <label>Доступ<select id="uRole"><option value="admin">Админ</option><option value="inspector">Управляющий</option><option value="viewer">Просмотр</option></select></label>
         <div class="wide"><span class="sm" style="margin-bottom:4px">Филиалы</span><div class="chips" id="uBranches"></div></div>
       </div>
       <div class="actions"><button class="btn" type="submit">Выдать код</button><button class="ghost" type="button" id="uSelfCode">Код для меня</button></div>
       <div id="uMsg"></div><div id="uCode"></div>
     </form>
     <div class="card"><h2>Кто имеет доступ</h2><div id="uList"></div></div>
+    <div class="card hide" id="pCard">
+      <h2>Возможности ролей</h2>
+      <p class="sub">Отметьте, что может каждая роль. Менять это можете только вы. У владельца всегда все возможности. Филиалы для управляющих и «Просмотр» по-прежнему задаются каждому человеку отдельно.</p>
+      <div id="pList"></div>
+      <div class="actions"><button class="btn" type="button" id="pSave" disabled>Сохранить возможности</button><button class="ghost" type="button" id="pReset">Отменить изменения</button></div>
+      <div id="pMsg"></div>
+    </div>
   </section>
   <section id="history" class="view hide">
     <div class="card">
@@ -358,7 +366,7 @@ td.barc{position:relative}
       <div class="bar" style="margin-bottom:12px">
         <label>С<input type="date" id="hFrom"></label>
         <label>По<input type="date" id="hTo"></label>
-        <label>Раздел<select id="hTbl"><option value="">Все</option><option value="entries">Записи нарушений</option><option value="fine_adjust">Ручные штрафы</option><option value="employees">Сотрудники</option><option value="violations">Справочник</option><option value="settings">Настройки и пороги</option><option value="branches">Филиалы</option><option value="app_users">Доступ</option></select></label>
+        <label>Раздел<select id="hTbl"><option value="">Все</option><option value="entries">Записи нарушений</option><option value="fine_adjust">Ручные штрафы</option><option value="employees">Сотрудники</option><option value="violations">Справочник</option><option value="settings">Настройки и пороги</option><option value="branches">Филиалы</option><option value="app_users">Доступ</option><option value="role_perms">Возможности ролей</option></select></label>
         <label style="flex:1">Поиск<input id="hSearch" placeholder="Имя, код, слово"></label>
       </div>
       <div id="hList"></div>
@@ -394,11 +402,17 @@ let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPE
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();
-const isOwner=()=>myRole==='owner'||myRole==='admin';
+const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит «Настройки»'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»']]],
+ ['Журнал и штрафы',[['write_entries','Записывает нарушения'],['del_own','Удаляет свои записи'],['del_any','Удаляет любые записи'],['edit_fines','Меняет сумму штрафа вручную']]],
+ ['Данные',[['edit_staff','Добавляет и меняет сотрудников'],['edit_catalog','Меняет справочник нарушений'],['edit_settings','Меняет настройки, пороги и филиалы'],['all_branches','Видит все филиалы (без ограничения)']]],
+ ['Доступ',[['users_staff','Управляет управляющими и «Просмотр»'],['users_admins','Управляет админами']]]];
+let perms={};
+const can=c=>myRole==='owner'||!!(perms[myRole]||{})[c];
+const isOwner=()=>can('tab_access');
 const isTrueOwner=()=>myRole==='owner';
-const isEditor=()=>isOwner();
-const canWrite=()=>isEditor()||myRole==='inspector';
-const limited=()=>!isOwner()&&Array.isArray(myBranches)&&myBranches.length>0;
+const isEditor=()=>can('edit_settings');
+const canWrite=()=>can('write_entries');
+const limited=()=>!can('all_branches')&&Array.isArray(myBranches)&&myBranches.length>0;
 const myBrList=()=>limited()?branches.filter(b=>myBranches.includes(b.id)):branches;
 
 function status(t){$('status').textContent=t}
@@ -414,7 +428,8 @@ tick();setInterval(tick,15000);
 /* ---------- вкладки ---------- */
 const tabs=[...document.querySelectorAll('#tabs button')];
 const SECTIONS=['journal','totals','rating','violators','staff','catalog','settings','access','history'];
-function showTab(t){if(!SECTIONS.includes(t)||((t==='access'||t==='history')&&!isOwner())||((t==='catalog'||t==='settings')&&myRole==='inspector'))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
+function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can('tab_'+b.dataset.t))}
+function showTab(t){if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -441,8 +456,8 @@ async function enter(session){me=session.user;const{data:u}=await sb.from('app_u
   if(!u||!u.active){await sb.auth.signOut();showLogin();$('lgErr').textContent=me.email.endsWith(CODE_DOMAIN)?'Этот код больше не действует. Попросите новый у владельца.':'Этого email нет в списке доступа.';return}
   myRole=u.role;myBranches=Array.isArray(u.branches)&&u.branches.length?u.branches:null;myName=u.display_name||(myRole==='owner'?'Владелец':myRole==='admin'?'Админ':'');
   $('login').classList.add('hide');$('hdr').classList.remove('hide');$('app').classList.remove('hide');
-  $('whoName').textContent=myName;$('whoRole').textContent=ROLES[myRole]||myRole;$('accessTab').classList.toggle('hide',!isOwner());$('historyTab').classList.toggle('hide',!isOwner());$('catalogTab').classList.toggle('hide',myRole==='inspector');$('settingsTab').classList.toggle('hide',myRole==='inspector');
-  showTab(location.hash.slice(1));await loadAll()}
+  $('whoName').textContent=myName;$('whoRole').textContent=ROLES[myRole]||myRole;applyTabs();
+  const want=location.hash.slice(1);showTab('journal');await loadAll();showTab(want)}
 let lastUid;
 sb.auth.onAuthStateChange((ev,session)=>{const uid=session?.user?.id||null;if(uid===lastUid)return;lastUid=uid;setTimeout(()=>{session?enter(session):showLogin()},0)});
 setTimeout(()=>{if(lastUid===undefined){lastUid=null;showLogin()}},5000);
@@ -459,7 +474,8 @@ const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolea
 
 /* ---------- данные ---------- */
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
-async function loadStatic(){const[a,b,c,d]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name')]);
+async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
+  perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
   if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k};
   catalog=(b.data||[]).map(v=>({...v,points:+v.points}));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
@@ -569,7 +585,7 @@ function renderJournal(){$('entryForm').classList.toggle('hide',!canWrite());$('
   $('jList').replaceChildren(tbl(['Дата','Сотрудник','Нарушение','Кол-во','Баллы','Комментарий',''],list.map(e=>h('tr',{},h('td',{text:dm(e.date)}),h('td',{},e.emp_name,showBr?h('span',{class:'sm',text:brName(e.branch_id)}):''),
     h('td',{},h('span',{class:'mono',text:e.code}),' '+e.name,e.repeat_no>1?h('span',{class:'ctl warn',text:repTxt(e.repeat_no,+e.mult)}):'',byCode(e.code)?.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'',e.source==='telegram'?h('span',{class:'ctl own',text:'Telegram'}):''),
     h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:num(e.total)}),h('td',{text:e.comment||''}),
-    h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},canWrite()?h('button',{class:'mini',type:'button',title:'Записать то же нарушение ещё раз на дату из формы',text:'Ещё раз',onclick:ev=>againEntry(e,ev.target)}):'',(isEditor()||(canWrite()&&e.created_by===me.id))?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}):'')))),[3,4]))}
+    h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},canWrite()?h('button',{class:'mini',type:'button',title:'Записать то же нарушение ещё раз на дату из формы',text:'Ещё раз',onclick:ev=>againEntry(e,ev.target)}):'',(can('del_any')||(can('del_own')&&e.created_by===me.id))?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}):'')))),[3,4]))}
 async function againEntry(e,btn){const emp=empById(e.emp_id),v=byCode(e.code);if(!emp||!v){msg('fMsg','Сотрудник или нарушение больше не найдены.','bad');return}
   btn.disabled=true;const date=$('fDate').value||today();const rp=await repeatInfo(emp,v,date);const row=entryRow(date,emp,v,e.qty||1,byMe(),e.comment||'',rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
   if(error){msg('fMsg',errText(error),'bad');return}msg('fMsg','Записано ещё раз: '+emp.name+' — '+v.code+', '+num(row.total)+' б.'+(rp.no>1?' ('+repTxt(rp.no,rp.mult)+')':''),'ok');refreshEntries()}
@@ -606,7 +622,7 @@ $('tCopy').addEventListener('click',async()=>{const lines=[['Сотрудник'
 
 function holdCell(x){const box=h('div',{});
   const show=()=>{box.replaceChildren(h('b',{text:money(x.hold)}),x.adj?h('span',{class:'ctl own',title:x.adj.note||'',text:'вручную'}):'',x.adj&&x.adj.note?h('span',{class:'sm',text:x.adj.note}):'',x.adj?h('span',{class:'sm',text:'по порогу: '+money(x.auto)}):'',x.adj&&x.cap!=null&&x.adj.amount>x.cap?h('span',{class:'ctl bad',text:'больше лимита'}):'',
-    isOwner()?h('div',{style:'margin-top:4px'},h('button',{class:'mini',type:'button',text:x.adj?'Изменить':'Изменить сумму',onclick:edit})):'')};
+    can('edit_fines')?h('div',{style:'margin-top:4px'},h('button',{class:'mini',type:'button',text:x.adj?'Изменить':'Изменить сумму',onclick:edit})):'')};
   const edit=()=>{const a=h('input',{type:'number',min:'0',step:'1000',value:x.adj?x.adj.amount:Math.round(x.auto),style:'width:130px'}),n=h('input',{placeholder:'Причина (необязательно)',value:x.adj?x.adj.note:'',style:'width:170px;margin-top:4px'});
     const save=h('button',{class:'mini',type:'button',text:'Сохранить',onclick:async()=>{const amount=Math.max(0,Math.round(+a.value||0));const row={emp_id:x.id,month,amount,note:n.value.trim(),branch_id:x.branch_id||null,updated_at:new Date().toISOString()};const{error}=await sb.from('fine_adjust').upsert(row);if(error){save.textContent='Нет прав';return}refreshEntries()}});
     const reset=x.adj?h('button',{class:'mini',type:'button',text:'Вернуть по порогу',onclick:async()=>{const{error}=await sb.from('fine_adjust').delete().eq('emp_id',x.id).eq('month',month);if(!error)refreshEntries()}}):'';
@@ -614,7 +630,7 @@ function holdCell(x){const box=h('div',{});
   show();return box}
 
 /* ---------- сотрудники ---------- */
-function renderStaff(){const ed=isEditor();$('empForm').classList.toggle('hide',!ed);
+function renderStaff(){const ed=can('edit_staff');$('empForm').classList.toggle('hide',!ed);
   branchOptions($('eBranch'),{none:limited()?null:'Без филиала',cur:curBranch||(limited()?myBranches[0]:''),list:myBrList()});
   const list=visEmps();if(!list.length){$('eList').replaceChildren(h('p',{class:'muted',text:'Сотрудников пока нет.'}));return}
   const save=async(e,k,v,el,old)=>{const{error}=await sb.from('employees').update({[k]:v}).eq('id',e.id);if(error){el.value=old??'';el.title=errText(error);el.style.borderColor='var(--bad)';return false}e[k]=v;renderEmpSelect();return true};
@@ -628,7 +644,7 @@ $('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$
   emps.push({...data,salary:+data.salary});msg('eMsg','Добавлен: '+name,'ok');$('eName').value='';$('ePos').value='';$('eSal').value='';renderStaff();renderEmpSelect()});
 
 /* ---------- справочник ---------- */
-function renderCatalog(){const ed=isEditor();const secs=[...new Set(catalog.map(v=>v.section))];const sel=$('cSec'),cur=sel.value;sel.replaceChildren(h('option',{value:'',text:'Все разделы'}),h('option',{value:'__sev',text:'Только серьёзные'}),...secs.map(s=>h('option',{value:s,text:s})));sel.value=cur;$('secList').replaceChildren(...secs.map(s=>h('option',{value:s})));
+function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(catalog.map(v=>v.section))];const sel=$('cSec'),cur=sel.value;sel.replaceChildren(h('option',{value:'',text:'Все разделы'}),h('option',{value:'__sev',text:'Только серьёзные'}),...secs.map(s=>h('option',{value:s,text:s})));sel.value=cur;$('secList').replaceChildren(...secs.map(s=>h('option',{value:s})));
   $('cAdd').classList.toggle('hide',!ed);
   $('cNote').textContent=(ed?'Баллы и отметку «серьёзное» можно менять прямо в таблице; уже сделанные записи не пересчитываются. ':'')+'«Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
   const q=$('cSearch').value.trim().toLowerCase(),s=sel.value;const list=catalog.filter(v=>(!s||(s==='__sev'?v.severe:v.section===s))&&(!q||(v.code+' '+v.name).toLowerCase().includes(q)));
@@ -655,7 +671,7 @@ function drawDraft(){const ed=draftEditable();$('sCap').value=String(sDraft.cap_
   const inp=(i,k,type,w)=>{const el=h('input',{type,value:sDraft.scale[i][k]??'',disabled:!ed,style:w?'width:'+w:null,'aria-label':k,step:type==='number'?(k==='from'?'0.5':'1000'):null});el.addEventListener('input',()=>{sDirty=true;sDraft.scale[i][k]=type==='number'?(el.value===''?'':+el.value):el.value;calc()});return el};
   $('sScale').replaceChildren(tbl(['От баллов','Уровень','Мера','Штраф, сум','+ за балл сверх порога',''],sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px')),
     h('td',{},ed?h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{sDirty=true;sDraft.scale.splice(i,1);drawDraft()}}):'')))));
-  msg('sMsg',isEditor()?'':'Менять настройки может владелец или админ.');calc()}
+  msg('sMsg',isEditor()?'':'Менять настройки вам не разрешено.');calc()}
 function calc(){const p=+$('sCalc').value||0;const c={scale:sDraft.scale.filter(s=>s.from!==''&&s.label).map(s=>({...s,from:+s.from}))};const t=tierOf(p,c);
   $('sCalcRes').replaceChildren(t?h('div',{},h('span',{class:'sm',text:'Уровень: '+t.label+(t.action?' — '+t.action:'')}),h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):h('span',{class:'muted',text:'Ни один порог не подходит — штраф 0.'}))}
 $('sCalc').addEventListener('input',calc);
@@ -676,7 +692,7 @@ $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(!isEditor()
 /* ---------- филиалы ---------- */
 function renderBranches(){if(!isEditor())return;if(!branches.length){$('brList').replaceChildren(h('p',{class:'muted',text:'Филиалов пока нет — всё работает как один магазин.'}));return}
   $('brList').replaceChildren(tbl(['Название','Сотрудников','Настройки',''],branches.map(b=>{const inp=h('input',{value:b.name,'aria-label':'Название'});inp.addEventListener('change',async()=>{const v=inp.value.trim();if(!v||v===b.name){inp.value=b.name;return}const{error}=await sb.from('branches').update({name:v}).eq('id',b.id);if(error){inp.value=b.name;msg('brMsg',errText(error),'bad')}else{b.name=v;renderAll()}});
-    return h('tr',{},h('td',{},inp),h('td',{class:'n',text:String(emps.filter(e=>e.branch_id===b.id).length)}),h('td',{},h('span',{class:'pill',text:b.settings?'свои':'общие'})),h('td',{},isOwner()?delBtn(async()=>{const{error}=await sb.from('branches').delete().eq('id',b.id);if(error)msg('brMsg',errText(error),'bad');else{await loadStatic();renderAll()}}):''))}),[1]))}
+    return h('tr',{},h('td',{},inp),h('td',{class:'n',text:String(emps.filter(e=>e.branch_id===b.id).length)}),h('td',{},h('span',{class:'pill',text:b.settings?'свои':'общие'})),h('td',{},isEditor()?delBtn(async()=>{const{error}=await sb.from('branches').delete().eq('id',b.id);if(error)msg('brMsg',errText(error),'bad');else{await loadStatic();renderAll()}}):''))}),[1]))}
 $('brForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('brName').value.trim();if(!name)return;const{error}=await sb.from('branches').insert({name});if(error)return msg('brMsg',errText(error),'bad');$('brName').value='';await loadStatic();renderAll();msg('brMsg','Филиал добавлен. Назначьте его сотрудникам на вкладке «Сотрудники».','ok')});
 
 /* ---------- доступ: личные коды ---------- */
@@ -693,18 +709,30 @@ async function createPinUser({name,role,branches:br}){const pin=newPin();const c
   const{error:e1}=await sb.from('app_users').insert({email:cr.email,display_name:name,role,branches:br,pin,login_type:'code',active:true});if(e1)throw e1;
   const{error:e2}=await tmpClient().auth.signUp(cr);if(e2){await sb.from('app_users').delete().eq('email',cr.email);throw e2}
   return pin}
-function renderAccess(){if(!isOwner())return;const ao=$('uRole').querySelector('option[value=admin]');ao.hidden=ao.disabled=!isTrueOwner();if(!isTrueOwner()&&$('uRole').value==='admin')$('uRole').value='inspector';getNewBr=brPicker($('uBranches'),null);
+const roleAllowed=k=>k!=='owner'&&(isTrueOwner()||(k==='admin'?can('users_admins'):can('users_staff')));
+function renderAccess(){if(!isOwner())return;for(const o of $('uRole').options)o.hidden=o.disabled=!roleAllowed(o.value);if(!roleAllowed($('uRole').value)){const f=[...$('uRole').options].find(o=>!o.disabled);if(f)$('uRole').value=f.value}$('uForm').classList.toggle('hide',![...$('uRole').options].some(o=>!o.disabled));renderPerms();getNewBr=brPicker($('uBranches'),null);
   const sorted=[...users].sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:(a.display_name||'').localeCompare(b.display_name||'','ru')));
-  $('uList').replaceChildren(tbl(['Имя','Доступ','Филиалы','Код','Статус',''],sorted.map(u=>{const self=u.email===me.email.toLowerCase();const isCode=u.login_type==='code';const guard=!isTrueOwner()&&(u.role==='owner'||u.role==='admin');
-    const locked=self||guard||u.role==='owner';const role=h('select',{disabled:locked},...Object.entries(ROLES).filter(([k])=>k===u.role||(k!=='owner'&&(isTrueOwner()||k!=='admin'))).map(([k,v])=>h('option',{value:k,text:v})));role.value=u.role;
+  $('uList').replaceChildren(tbl(['Имя','Доступ','Филиалы','Код','Статус',''],sorted.map(u=>{const self=u.email===me.email.toLowerCase();const isCode=u.login_type==='code';const guard=!isTrueOwner()&&(u.role==='owner'||(u.role==='admin'?!can('users_admins'):!can('users_staff')));
+    const locked=self||guard||u.role==='owner';const role=h('select',{disabled:locked},...Object.entries(ROLES).filter(([k])=>k===u.role||roleAllowed(k)).map(([k,v])=>h('option',{value:k,text:v})));role.value=u.role;
     role.addEventListener('change',async()=>{const{error}=await sb.from('app_users').update({role:role.value}).eq('email',u.email);if(error){role.value=u.role;msg('uMsg',errText(error),'bad')}else u.role=role.value});
     let brCell;if(u.role==='owner'||u.role==='admin')brCell=h('span',{class:'muted',text:'все'});else{const box=h('div',{class:'chips'});const get=brPicker(box,Array.isArray(u.branches)&&u.branches.length?u.branches:null);
       box.addEventListener('change',async()=>{const v=get();if(v===undefined){msg('uMsg','Отметьте хотя бы один филиал или «Все филиалы».','bad');return}const{error}=await sb.from('app_users').update({branches:v}).eq('email',u.email);if(error)msg('uMsg',errText(error),'bad');else u.branches=v});brCell=box}
     const newCode=isCode&&!guard?delBtn(async b=>{b.disabled=true;try{const pin=await createPinUser({name:u.display_name||'',role:u.role,branches:u.branches});await sb.from('app_users').delete().eq('email',u.email);showCode(u.display_name||'',pin);await loadUsers();renderAccess()}catch(err){b.disabled=false;msg('uMsg',authErr(err),'bad')}},'Новый код'):'';
     const act=self?h('span',{class:'pill',text:'это вы'}):guard?'':h('button',{class:'mini',type:'button',text:u.active?'Отключить':'Включить',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('app_users').update({active:!u.active}).eq('email',u.email);if(error){ev.target.disabled=false;msg('uMsg',errText(error),'bad')}else{u.active=!u.active;renderAccess()}}});
-    return h('tr',{class:u.active?'':'lv3'},h('td',{},h('b',{text:u.display_name||ROLES[u.role]||''}),h('span',{class:'sm',text:guard?(u.role==='owner'?'владелец — изменить нельзя':'админ — меняет только владелец'):isCode?'вход по коду':u.email})),h('td',{},role),h('td',{},brCell),
+    return h('tr',{class:u.active?'':'lv3'},h('td',{},h('b',{text:u.display_name||ROLES[u.role]||''}),h('span',{class:'sm',text:guard?(u.role==='owner'?'владелец — изменить нельзя':'менять вам не разрешено'):isCode?'вход по коду':u.email})),h('td',{},role),h('td',{},brCell),
       h('td',{},guard?h('span',{class:'muted',text:'скрыт'}):isCode?h('span',{class:'code',text:u.pin||'—'}):h('span',{class:'muted',text:'email'})),h('td',{},u.active?h('span',{class:'pill l1',text:'активен'}):h('span',{class:'pill l3',text:'отключён'})),
       h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},newCode,act,(self||guard)?'':delBtn(async()=>{const{error}=await sb.from('app_users').delete().eq('email',u.email);if(error)msg('uMsg',errText(error),'bad');else{users=users.filter(x=>x.email!==u.email);renderAccess()}}))))})))}
+let permDraft=null;
+function renderPerms(){const card=$('pCard');card.classList.toggle('hide',!isTrueOwner());if(!isTrueOwner())return;
+  if(!permDraft)permDraft=JSON.parse(JSON.stringify({admin:perms.admin||{},inspector:perms.inspector||{},viewer:perms.viewer||{}}));
+  const R=['admin','inspector','viewer'];const rows=[];
+  for(const [g,list] of CAPS){rows.push(h('tr',{class:'grp'},h('td',{colspan:'4',text:g})));
+    for(const [c,label] of list)rows.push(h('tr',{},h('td',{text:label}),...R.map(r=>h('td',{class:'c'},h('input',{type:'checkbox',checked:!!permDraft[r][c],'aria-label':label+' — '+ROLES[r],onchange:ev=>{permDraft[r][c]=ev.target.checked;$('pSave').disabled=false}})))))}
+  $('pList').replaceChildren(h('div',{class:'tw'},h('table',{class:'perm'},h('thead',{},h('tr',{},h('th',{text:'Возможность'}),...R.map(r=>h('th',{class:'c',text:ROLES[r]})))),h('tbody',{},rows))))}
+$('pSave').addEventListener('click',async e=>{e.target.disabled=true;const rows=['admin','inspector','viewer'].map(r=>({role:r,caps:permDraft[r],updated_at:new Date().toISOString()}));
+  const{error}=await sb.from('role_perms').upsert(rows);if(error){e.target.disabled=false;msg('pMsg',errText(error),'bad');return}
+  for(const r of rows)perms[r.role]=r.caps;permDraft=null;msg('pMsg','Сохранено. У сотрудников изменения вступят в силу после обновления страницы.','ok');renderPerms()});
+$('pReset').addEventListener('click',()=>{permDraft=null;$('pSave').disabled=true;msg('pMsg','');renderPerms()});
 $('uForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('uName').value.trim().replace(/\s+/g,' '),role=$('uRole').value,br=getNewBr();$('uCode').replaceChildren();
   if(name.length<2)return msg('uMsg','Укажите имя (не меньше 2 букв).','bad');if(br===undefined)return msg('uMsg','Отметьте хотя бы один филиал или «Все филиалы».','bad');
   if(users.some(u=>(u.display_name||'').trim().toLowerCase()===name.toLowerCase()))return msg('uMsg','Имя «'+name+'» уже есть. Добавьте фамилию или букву, чтобы различать.','bad');
@@ -765,7 +793,7 @@ $('vCopy').addEventListener('click',async()=>{const lines=[['Сотрудник'
   try{await navigator.clipboard.writeText(lines.join('\n'));$('vCopyMsg').textContent='Скопировано — вставьте в Excel (Ctrl+V).'}catch{$('vCopyMsg').textContent='Браузер не дал скопировать.'}});
 
 /* ---------- история ---------- */
-const TBL={entries:'Записи',fine_adjust:'Ручной штраф',employees:'Сотрудники',violations:'Справочник',settings:'Настройки',branches:'Филиалы',app_users:'Доступ'};
+const TBL={entries:'Записи',fine_adjust:'Ручной штраф',employees:'Сотрудники',violations:'Справочник',settings:'Настройки',branches:'Филиалы',app_users:'Доступ',role_perms:'Возможности ролей'};
 const FLD={name:'название',position:'должность',salary:'зарплата',active:'статус',branch_id:'филиал',points:'баллы',severe:'серьёзное',section:'раздел',code:'код',cap_pct:'лимит, %',level_window:'уровень меры',level_days:'окно, дней',repeat:'повторы',scale:'пороги',settings:'свои настройки',role:'доступ',branches:'филиалы',display_name:'имя',amount:'сумма',note:'причина',date:'дата',qty:'кол-во',total:'баллы',comment:'комментарий',emp_name:'сотрудник'};
 const SKIP=new Set(['updated_at','created_at','id','sort','created_by','login_type','email','month','emp_id','mult','repeat_no','source','by_name']);
 const empNameById=id=>emps.find(e=>e.id===id)?.name||'сотрудник';
@@ -775,13 +803,14 @@ function fv(k,v){if(v==null||v==='')return '—';if(typeof v==='boolean')return 
   if(k==='repeat')return v&&v.enabled?'×'+num(v.mults?.[1]||1)+' / ×'+num(v.mults?.[2]||1)+' за '+v.days+' дн.':'выключены';
   if(k==='settings')return v?'свои':'общие';if(k==='level_window')return v==='days'?'скользящее окно':'календарный месяц';if(k==='date')return dm(v);return String(v)}
 function describe(r){const o=r.old_data||{},n=r.new_data||{},d=r.action==='delete'?o:n;
-  const who=r.tbl==='entries'?d.emp_name+' — '+d.code+' '+d.name+', '+num(+d.total||0)+' б., '+dm(d.date||''):r.tbl==='employees'?d.name:r.tbl==='violations'?d.code+' '+d.name:r.tbl==='branches'?d.name:r.tbl==='app_users'?(d.display_name||d.email)+' ('+(ROLES[d.role]||d.role)+')':r.tbl==='fine_adjust'?empNameById(d.emp_id)+' за '+monthName(d.month||month):'';
+  const who=r.tbl==='entries'?d.emp_name+' — '+d.code+' '+d.name+', '+num(+d.total||0)+' б., '+dm(d.date||''):r.tbl==='employees'?d.name:r.tbl==='violations'?d.code+' '+d.name:r.tbl==='branches'?d.name:r.tbl==='app_users'?(d.display_name||d.email)+' ('+(ROLES[d.role]||d.role)+')':r.tbl==='fine_adjust'?empNameById(d.emp_id)+' за '+monthName(d.month||month):r.tbl==='role_perms'?'Роль «'+(ROLES[d.role]||d.role)+'»':'';
+  if(r.tbl==='role_perms'&&r.action==='update'){const oc=o.caps||{},nc=n.caps||{},L=Object.fromEntries(CAPS.flatMap(g=>g[1]));const ch=Object.keys({...oc,...nc}).filter(k=>!!oc[k]!==!!nc[k]).map(k=>(L[k]||k)+': '+(nc[k]?'разрешено':'запрещено'));return{a:'Изменено',t:who+': '+(ch.join('; ')||'без видимых изменений')}}
   if(r.action==='insert')return{a:r.tbl==='app_users'?'Выдан доступ':r.tbl==='fine_adjust'?'Задан вручную':'Добавлено',t:who+(r.tbl==='fine_adjust'?': '+money(n.amount)+(n.note?' — '+n.note:''):'')};
   if(r.action==='delete')return{a:r.tbl==='fine_adjust'?'Возвращён расчёт по порогу':'Удалено',t:who};
   const ch=Object.keys({...o,...n}).filter(k=>!SKIP.has(k)&&JSON.stringify(o[k])!==JSON.stringify(n[k])).map(k=>(FLD[k]||k)+': '+fv(k,o[k])+' → '+fv(k,n[k]));
   return{a:'Изменено',t:(who?who+': ':'')+(ch.join('; ')||'без видимых изменений')}}
 let histRows=[];
-async function loadHistory(){if(!isOwner())return;if(!$('hTo').value)$('hTo').value=today();if(!$('hFrom').value)$('hFrom').value=addDays(today(),-6);
+async function loadHistory(){if(!can('tab_history'))return;if(!$('hTo').value)$('hTo').value=today();if(!$('hFrom').value)$('hFrom').value=addDays(today(),-6);
   $('hList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));
   let q=sb.from('audit_log').select('*').gte('at',$('hFrom').value+'T00:00:00').lte('at',$('hTo').value+'T23:59:59').order('at',{ascending:false}).limit(1000);if($('hTbl').value)q=q.eq('tbl',$('hTbl').value);
   const{data,error}=await q;if(error){$('hList').replaceChildren(h('p',{class:'muted',text:errText(error)}));return}histRows=data||[];renderHistory()}
