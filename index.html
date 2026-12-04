@@ -857,7 +857,7 @@ function renderStaff(){renderOcr();const ed=can('edit_staff');$('empForm').class
   const dateF=(e,k)=>{if(!ed)return document.createTextNode(e[k]?dmy(e[k]):'—');const i=h('input',{type:'date',value:e[k]||'',max:today(),'aria-label':k==='hired_on'?'Принят':'Уволен',style:'width:140px'});i.addEventListener('change',()=>{const v=i.value||null;if(v!==(e[k]||null))save(e,k,v,i,e[k])});return i};
   $('eList').replaceChildren(tbl(['ФИО','Должность','Филиал','Зарплата, сум','Принят','Уволен','Статус'],[...list].sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru')).map(e=>h('tr',{},h('td',{},field(e,'name','text')),h('td',{},field(e,'position','text')),h('td',{},brSel(e)),h('td',{},field(e,'salary','number')),h('td',{},dateF(e,'hired_on')),h('td',{},e.active?h('span',{class:'muted',text:'—'}):dateF(e,'fired_on')),
     h('td',{},ed?h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},h('button',{class:'mini',type:'button',text:e.active?'Уволить':'Вернуть',title:e.active?'Отметить уволенным сегодняшним числом (дату можно поправить)':'Вернуть на работу',onclick:async ev=>{ev.target.disabled=true;const patch=e.active?{active:false,fired_on:today()}:{active:true,fired_on:null};const{error}=await sb.from('employees').update(patch).eq('id',e.id);if(!error){Object.assign(e,patch);renderStaff();renderEmpSelect()}else{ev.target.disabled=false;msg('eMsg',errText(error),'bad')}}}),delBtn(async b=>{b.disabled=true;const{count}=await sb.from('entries').select('id',{count:'exact',head:true}).eq('emp_id',e.id);if(count){b.disabled=false;return msg('eMsg','У сотрудника '+e.name+' есть записи нарушений ('+count+'), поэтому удалить его нельзя — история пропадёт. Нажмите «Уволить»: он исчезнет из журнала, а история останется.','bad')}const{error}=await sb.from('employees').delete().eq('id',e.id);if(error){b.disabled=false;return msg('eMsg',errText(error),'bad')}emps=emps.filter(x=>x.id!==e.id);renderStaff();renderEmpSelect();msg('eMsg','Сотрудник '+e.name+' удалён.','ok')},'Удалить')):h('span',{class:'pill',text:e.active?'работает':'уволен'}))))))}
-$('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('eName').value.trim().replace(/\s+/g,' ');if(!name)return;if(emps.some(x=>norm(x.name)===norm(name)))return msg('eMsg','Такой сотрудник уже есть.');
+$('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('eName').value.trim().replace(/\s+/g,' ');if(!name)return;if(emps.some(x=>norm(x.name)===norm(name)&&(x.branch_id||'')===($('eBranch').value||'')))return msg('eMsg','Такой сотрудник уже есть в этом филиале.');
   const branch_id=$('eBranch').value||null;
   const{data,error}=await sb.from('employees').insert({name,position:$('ePos').value.trim(),salary:+$('eSal').value||0,branch_id,hired_on:$('eHired').value||null}).select().single();if(error)return msg('eMsg',errText(error),'bad');
   emps.push({...data,salary:+data.salary});msg('eMsg','Добавлен: '+name,'ok');$('eName').value='';$('ePos').value='';$('eSal').value='';$('eHired').value='';renderStaff();renderEmpSelect()});
@@ -896,14 +896,15 @@ function parseStaffText(txt, exclude = []) {
   const lines = String(txt || '').replace(/\r/g, '').split('\n');
   const out = []; const seen = new Set();
   const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-  const add = (parts, pos) => {
-    if (parts.length < 2) return;
+  const add = (parts, pos, single) => {
+    if (parts.length < 2 && !single) return;
+    if (parts.length === 1 && out.some(x => x.name.split(' ').length > 1 && x.name.split(' ').some(w => norm(w) === norm(parts[0])))) return;
     const name = parts.join(' ');
     if (excl.has(norm(name))) return;
     const key = norm(name); if (seen.has(key)) { if (pos) { const o = out.find(x => norm(x.name) === key); if (o && !o.position) o.position = pos } return }
     seen.add(key); out.push({ name, position: pos || '' });
   };
-  let pendingNoPos = null; // человек с прошлой строки без должности
+  let pendingNoPos = null, pendingSingle = null; // человек с прошлой строки без должности
   for (const line of lines) {
     const toks = line.split(/[\s|,;\t]+/).filter(Boolean).map(classify);
     // собираем «прогоны» слов имени; должность — ближайшая после прогона в этой же строке
@@ -931,7 +932,10 @@ function parseStaffText(txt, exclude = []) {
       }
     }
     const fmtPos = x => { x = x.toLowerCase().trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : '' };
-    for (const pp of people) add(pp.parts, fmtPos(pp.pos || ''));
+    // одно имя без фамилии: берём, если рядом должность или в строке больше ничего нет (только номер, время, смена)
+    const onlyOne = runs.length === 1 && runs[0].parts.length === 1 && !toks.some(c => c.k === 'low');
+    for (const pp of people) add(pp.parts, fmtPos(pp.pos || ''), pp.parts.length === 1 && (!!pp.pos || onlyOne));
+    if (onlyOne && !people[0].pos) { const o = out.find(x => norm(x.name) === norm(people[0].parts[0])); if (o) pendingSingle = o }
     if (!people.length && pendingNoPos && pendingNoPos._fromNext) pendingNoPos.position = fmtPos(pendingNoPos.position);
     pendingNoPos = people.length && !people[people.length - 1].pos ? out.find(x => norm(x.name) === norm(people[people.length - 1].parts.join(' '))) : (people.length ? null : pendingNoPos);
   }
@@ -946,16 +950,16 @@ const mapPos=t=>{const l=String(t||'').toLowerCase();if(/кассир|kassir|cas
 function loadTess(){if(window.Tesseract)return Promise.resolve();if(tessP)return tessP;tessP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=res;sc.onerror=()=>{tessP=null;rej(new Error('Не удалось загрузить распознавание. Проверьте интернет.'))};document.head.append(sc)});return tessP}
 function ocrBranchOptions(){const sel=$('ocrBranch'),cur=sel.value;const L=myBrList();sel.replaceChildren(h('option',{value:'',text:'Без филиала'}),...L.map(b=>h('option',{value:b.id,text:b.name})),...(isEditor()?[h('option',{value:'__new',text:'+ Новый филиал…'})]:[]));sel.value=[...sel.options].some(o=>o.value===cur)?cur:(curBranch||'');$('ocrNewWrap').classList.toggle('hide',sel.value!=='__new')}
 $('ocrAllPos').addEventListener('change',()=>{const v=$('ocrAllPos').value;if(v){for(const r of ocrRows)r.position=v;renderOcr()}});
-$('ocrBranch').addEventListener('change',()=>{$('ocrNewWrap').classList.toggle('hide',$('ocrBranch').value!=='__new');if($('ocrBranch').value==='__new')$('ocrNew').focus()});
+$('ocrBranch').addEventListener('change',()=>{for(const r of ocrRows)r.on=true;renderOcr();$('ocrNewWrap').classList.toggle('hide',$('ocrBranch').value!=='__new');if($('ocrBranch').value==='__new')$('ocrNew').focus()});
 function renderOcr(){$('ocrCard').classList.toggle('hide',!can('edit_staff'));ocrBranchOptions();renderOcrUndo();
   if(!ocrRows.length){$('ocrList').replaceChildren();$('ocrActs').classList.add('hide');return}$('ocrActs').classList.remove('hide');
-  const exist=n=>emps.some(e=>norm(e.name)===norm(n));
+  const tb=$('ocrBranch').value;const exist=n=>tb!=='__new'&&emps.some(e=>norm(e.name)===norm(n)&&(e.branch_id||'')===(tb||''));
   $('ocrList').replaceChildren(h('p',{class:'sub',style:'margin:8px 0',text:'Найдено: '+ocrRows.length+'. Снимите галочку с лишних строк. Уже существующие сотрудники отмечены и не добавятся повторно.'}),
     tbl(['','ФИО','Должность',''],ocrRows.map((r,i)=>{const dup=exist(r.name);if(dup)r.on=false;
       const cb=h('input',{type:'checkbox',checked:r.on&&!dup,disabled:dup,style:'width:auto','aria-label':'Добавить'});cb.addEventListener('change',()=>{r.on=cb.checked});
       const nm=h('input',{value:r.name,'aria-label':'ФИО'});nm.addEventListener('change',()=>{r.name=nm.value.trim().replace(/\s+/g,' ');renderOcr()});
       if(!OCR_POS.includes(r.position))r.position=mapPos(r.position);const ps=h('select',{'aria-label':'Должность'},OCR_POS.map(x=>h('option',{value:x,text:x})));ps.value=r.position;ps.addEventListener('change',()=>{r.position=ps.value});
-      return h('tr',{class:dup?'lv1':''},h('td',{},cb),h('td',{},nm,dup?h('span',{class:'sm',text:'уже есть в списке сотрудников'}):''),h('td',{},ps),h('td',{},h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{ocrRows.splice(i,1);renderOcr()}})))})))}
+      return h('tr',{class:dup?'lv1':''},h('td',{},cb),h('td',{},nm,dup?h('span',{class:'sm',text:'уже есть в этом филиале'}):''),h('td',{},ps),h('td',{},h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{ocrRows.splice(i,1);renderOcr()}})))})))}
 function setOcrRows(list,src){const all=$('ocrAllPos').value;const add=list.map(r=>({...r,position:all||mapPos(r.position),on:true}));for(const r of add)if(!ocrRows.some(o=>norm(o.name)===norm(r.name)))ocrRows.push(r);
   msg('ocrStatus',list.length?'Распознано сотрудников: '+list.length+(src?' ('+src+')':'')+'. Проверьте список ниже.':'Не удалось найти ФИО на '+(src||'скриншоте')+'. Попробуйте более чёткий скриншот или вставьте текст.',list.length?'ok':'bad');renderOcr()}
 // подготовка скриншота: увеличить мелкий текст, серый, контраст, тёмный фон → светлый
@@ -998,8 +1002,8 @@ async function ocrUndo(){const ids=ocrLast.ids.filter(id=>emps.some(e=>e.id===id
   msg('ocrMsg','Удалено сотрудников: '+del.length+(brDel?', удалён и новый филиал «'+bn+'»':'')+(busy.size?'. Не удалены '+busy.size+' — на них уже есть записи нарушений (удалите сначала записи или отключите сотрудника кнопкой «Уволить»).':'.'),busy.size?'bad':'ok')}
 $('ocrParse').addEventListener('click',()=>setOcrRows(parseStaffText($('ocrText').value,branches.map(b=>b.name)),'текст'));
 $('ocrRow').addEventListener('click',()=>{ocrRows.push({name:'',position:$('ocrAllPos').value||'Продавец',on:true});renderOcr();const ins=$('ocrList').querySelectorAll('input[aria-label="ФИО"]');ins[ins.length-1]?.focus()});
-$('ocrSave').addEventListener('click',async e=>{const pick=ocrRows.filter(r=>r.on&&r.name&&r.name.split(' ').length>=2&&!emps.some(x=>norm(x.name)===norm(r.name)));
-  if(!pick.length)return msg('ocrMsg','Нет отмеченных сотрудников для добавления (нужны фамилия и имя).','bad');
+$('ocrSave').addEventListener('click',async e=>{const pick=ocrRows.filter(r=>r.on&&r.name&&r.name.trim().length>=2&&!(($('ocrBranch').value!=='__new')&&emps.some(x=>norm(x.name)===norm(r.name)&&(x.branch_id||'')===($('ocrBranch').value||''))));
+  if(!pick.length)return msg('ocrMsg','Нет отмеченных сотрудников для добавления.','bad');
   let bid=$('ocrBranch').value,newBr=null;e.target.disabled=true;
   try{if(bid==='__new'){const nm=$('ocrNew').value.trim();if(!nm)throw new Error('Введите название нового филиала.');let ex=branches.find(b=>norm(b.name)===norm(nm));
       if(!ex){const{data,error}=await sb.from('branches').insert({name:nm}).select().single();if(error)throw error;ex=data;branches.push(data);newBr=data.id}bid=ex.id}
