@@ -174,8 +174,8 @@ td.barc{position:relative}
       <button role="tab" data-t="rating" aria-selected="false">Рейтинг</button>
       <button role="tab" data-t="violators" aria-selected="false">Нарушители</button>
       <button role="tab" data-t="staff" aria-selected="false">Сотрудники</button>
-      <button role="tab" data-t="catalog" aria-selected="false">Справочник</button>
-      <button role="tab" data-t="settings" aria-selected="false">Настройки</button>
+      <button role="tab" data-t="catalog" aria-selected="false" id="catalogTab">Справочник</button>
+      <button role="tab" data-t="settings" aria-selected="false" id="settingsTab">Настройки</button>
       <button role="tab" data-t="access" aria-selected="false" class="hide" id="accessTab">Доступ</button>
       <button role="tab" data-t="history" aria-selected="false" class="hide" id="historyTab">История</button>
     </nav>
@@ -277,12 +277,6 @@ td.barc{position:relative}
   </section>
 
   <section id="catalog" class="view hide">
-    <div class="card">
-      <h2>Справочник нарушений</h2>
-      <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="cSearch" placeholder="Код или слово"></label><label>Раздел<select id="cSec"></select></label></div>
-      <p class="sub" id="cNote" style="margin:0 0 12px"></p>
-      <div id="cList"></div>
-    </div>
     <form class="card hide" id="cAdd">
       <h2>Добавить нарушение</h2>
       <div class="fgrid">
@@ -295,6 +289,12 @@ td.barc{position:relative}
       <div class="actions"><button class="btn" type="submit">Добавить в справочник</button></div>
       <div id="caMsg"></div>
     </form>
+    <div class="card">
+      <h2>Справочник нарушений</h2>
+      <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="cSearch" placeholder="Код или слово"></label><label>Раздел<select id="cSec"></select></label></div>
+      <p class="sub" id="cNote" style="margin:0 0 12px"></p>
+      <div id="cList"></div>
+    </div>
   </section>
 
   <section id="settings" class="view hide">
@@ -414,7 +414,7 @@ tick();setInterval(tick,15000);
 /* ---------- вкладки ---------- */
 const tabs=[...document.querySelectorAll('#tabs button')];
 const SECTIONS=['journal','totals','rating','violators','staff','catalog','settings','access','history'];
-function showTab(t){if(!SECTIONS.includes(t)||((t==='access'||t==='history')&&!isOwner()))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
+function showTab(t){if(!SECTIONS.includes(t)||((t==='access'||t==='history')&&!isOwner())||((t==='catalog'||t==='settings')&&myRole==='inspector'))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -441,7 +441,7 @@ async function enter(session){me=session.user;const{data:u}=await sb.from('app_u
   if(!u||!u.active){await sb.auth.signOut();showLogin();$('lgErr').textContent=me.email.endsWith(CODE_DOMAIN)?'Этот код больше не действует. Попросите новый у владельца.':'Этого email нет в списке доступа.';return}
   myRole=u.role;myBranches=Array.isArray(u.branches)&&u.branches.length?u.branches:null;myName=u.display_name||(myRole==='owner'?'Владелец':myRole==='admin'?'Админ':'');
   $('login').classList.add('hide');$('hdr').classList.remove('hide');$('app').classList.remove('hide');
-  $('whoName').textContent=myName;$('whoRole').textContent=ROLES[myRole]||myRole;$('accessTab').classList.toggle('hide',!isOwner());$('historyTab').classList.toggle('hide',!isOwner());
+  $('whoName').textContent=myName;$('whoRole').textContent=ROLES[myRole]||myRole;$('accessTab').classList.toggle('hide',!isOwner());$('historyTab').classList.toggle('hide',!isOwner());$('catalogTab').classList.toggle('hide',myRole==='inspector');$('settingsTab').classList.toggle('hide',myRole==='inspector');
   showTab(location.hash.slice(1));await loadAll()}
 let lastUid;
 sb.auth.onAuthStateChange((ev,session)=>{const uid=session?.user?.id||null;if(uid===lastUid)return;lastUid=uid;setTimeout(()=>{session?enter(session):showLogin()},0)});
