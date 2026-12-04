@@ -2,252 +2,292 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Баллы дисциплины</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>The MART · Баллы дисциплины</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1630,#e8ecf6);--mute:light-dark(#5a6580,#9aa6c2);--line:light-dark(#dde2ee,#22305a);--band:#0b1f4b;--acc:#e0115f;--accs:light-dark(#fde7ef,#3a0d20);--ok:light-dark(#0b7a4b,#4fd39a)}
+/* Оформление как в «The MART · Проверки магазинов»: чёрная шапка с жёлтой линией, вкладки-таблетки, карточки. */
+:root{
+  --bg:#f5f4ee;--surface:#ffffff;--surface2:#efede3;--ink:#121212;--ink2:#5a574b;--line:#dcd9cb;
+  --accent:#ffc800;--accent-ink:#111111;--accent-soft:#fff0b0;--accent-text:#111111;
+  --good:#17784a;--good-soft:#dcf2e6;--warn:#8f5700;--warn-soft:#faeac8;--bad:#b02a22;--bad-soft:#fadedb;--own:#0b6e78;--own-soft:#d6edf0;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a0a0a;--surface:#161616;--surface2:#222222;--ink:#f3f1e8;--ink2:#a8a595;--line:#303030;
+  --accent:#ffc800;--accent-ink:#111111;--accent-soft:#3a3006;--accent-text:#ffc800;
+  --good:#5fd391;--good-soft:#123222;--warn:#f0b64e;--warn-soft:#3a2d10;--bad:#ff8c82;--bad-soft:#44211e;--own:#4cc2cd;--own-soft:#12383d;color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
-h1{font-size:clamp(26px,4vw,38px)}h2{font-size:22px;margin-bottom:12px}h3{font-size:17px;margin:20px 0 10px}
-.top{background:var(--band);color:#fff;padding:22px max(4vw,16px) 0}
-.top .row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;max-width:1240px;margin:0 auto}
-.top small{display:block;color:#b9c4e4;font-size:14px;margin-top:6px}
-.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ctl label{color:#b9c4e4;margin:0}
-.ctl input,.ctl select{background:#132b63;color:#fff;border:1px solid #2c4686;color-scheme:dark;width:auto}
-.ctl button{background:none;border:1px solid #2c4686;color:#c9d2ec;border-radius:10px;padding:8px 12px;cursor:pointer;font:500 14px "Red Hat Text",sans-serif;min-height:44px}
-.tabs{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:18px auto 0}
-.tabs button{background:none;border:0;color:#c9d2ec;padding:12px 16px;font:600 15px "Red Hat Text",sans-serif;border-radius:10px 10px 0 0;cursor:pointer;white-space:nowrap;min-height:44px}
-.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
-main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 64px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px 16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.45 var(--font);-webkit-text-size-adjust:100%;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:#000;border-bottom:3px solid var(--accent)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:#000}
+.topin{display:flex;align-items:center;gap:20px;padding-block:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:30px;height:30px;border-radius:8px;background:#ffc800;display:grid;place-items:center;color:#111;flex:none;font:800 16px Montserrat,var(--font)}
+.brand h1{font-size:17px;white-space:nowrap;color:#fff;font-weight:700}
+.brand small{display:block;color:#b9b6a6;font-size:12px}
+nav#tabs{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:thin}
+nav#tabs button{background:none;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;color:#d6d3c4;white-space:nowrap;font-weight:500}
+nav#tabs button:hover{background:#262626;color:#fff}
+nav#tabs button[aria-selected="true"]{background:#ffc800;color:#111;font-weight:600}
+.who{display:flex;align-items:center;gap:8px;color:#d6d3c4;font-size:12.5px}
+.who .role{background:#262626;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.who button{background:none;border:1px solid #3a3a3a;color:#d6d3c4;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px}
+.who button:hover{background:#262626;color:#fff}
+:focus-visible{outline:2px solid #e0a800;outline-offset:2px}header.top :focus-visible{outline-color:#ffc800}
+main{padding-block:18px 60px}
+.view{display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h2{font-size:16px;margin-bottom:12px}
+.card h3{font-size:14px;margin:14px 0 8px}
+.sub{color:var(--ink2);font-size:12.5px;margin:-6px 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.bar label{width:auto;min-width:170px}
+label{display:grid;gap:4px;font-size:12px;color:var(--ink2);font-weight:500;min-width:0}
+label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink)}
+label.chk input{width:auto}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0;width:100%;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .wide{grid-column:1/-1}
-label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
-label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:500;font-size:15px}
-label.chk input{width:20px;min-height:20px;height:20px}
-input,select,textarea{width:100%;font:16px "Red Hat Text",sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);min-height:44px}
-textarea{min-height:120px;resize:vertical}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-button.b{font:600 15px "Red Hat Text",sans-serif;padding:10px 18px;border-radius:10px;border:0;background:var(--band);color:#fff;cursor:pointer;min-height:44px}
-button.b.acc{background:var(--acc)}button.b.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
-button:disabled,input:disabled,select:disabled{opacity:.6;cursor:default}
-button.x{background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;min-height:36px;padding:4px 10px;cursor:pointer;font:500 14px "Red Hat Text",sans-serif;white-space:nowrap}
-button.x.sure{background:var(--acc);color:#fff;border-color:var(--acc)}
-.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
-.preview{font-size:15px;color:var(--mute)}.preview b{color:var(--acc);font-size:18px}
-.msg{font-size:15px;padding:10px 14px;border-radius:10px;margin-top:12px;background:var(--accs)}
-.msg.ok{background:light-dark(#e4f6ee,#0b2a1e);color:var(--ok)}
-.note{font-size:14px;color:var(--mute)}
-.kpis{display:flex;flex-wrap:wrap;gap:12px 40px;margin-bottom:18px}
-.kpis div{font-size:14px;color:var(--mute)}.kpis b{display:block;font:700 clamp(24px,3vw,34px) "Red Hat Display",sans-serif;color:var(--ink);white-space:nowrap}
-.kpis .money b{color:var(--acc)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}
-td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-tr.lv1 td{background:light-dark(#fff8e1,#2a2410)}tr.lv2 td{background:light-dark(#fff0e3,#2e1a0c)}tr.lv3 td{background:var(--accs)}
-tr.sum td{font-weight:700;border-top:2px solid var(--line)}
-.pill{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--bg);white-space:nowrap}
-.warn{display:inline-block;font-size:12px;font-weight:600;color:#fff;background:var(--acc);border-radius:99px;padding:1px 8px;margin-left:6px;white-space:nowrap}
-.tg{font-size:12px;color:#2a7fd4;font-weight:600}
-.sub{display:block;font-size:13px;color:var(--mute);font-weight:400}
-td input,td select{min-height:36px;padding:6px 8px}
-details summary{cursor:pointer;font-weight:600;min-height:32px}
-.scroll{overflow-x:auto}
+button.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}
+button.btn:hover{filter:brightness(1.06)}button.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+button.ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink);font-weight:500}
+button.ghost:hover{background:var(--surface2)}
+button.mini{background:none;border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px;color:var(--ink2);white-space:nowrap}
+button.mini:hover{background:var(--surface2);color:var(--ink)}
+button.mini.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.preview{font-size:13px;color:var(--ink2)}.preview b{color:var(--ink);font-size:15px}
+.banner{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:var(--ink);font-size:13px;border-left:3px solid var(--warn)}
+.banner.ok{background:var(--good-soft);border-left-color:var(--good)}
+.banner.bad{background:var(--bad-soft);border-left-color:var(--bad)}
+.tw{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--surface2);font-weight:600;font-size:12px;color:var(--ink2);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:600;background:var(--surface2)}
+tr.lv1 td:first-child{box-shadow:inset 3px 0 var(--accent)}tr.lv2 td:first-child{box-shadow:inset 3px 0 var(--warn)}tr.lv3 td:first-child{box-shadow:inset 3px 0 var(--bad)}
+td input,td select{padding:5px 7px}
+.mono{font-family:var(--mono);font-size:12.5px}
+.muted{color:var(--ink2)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:var(--surface2);color:var(--ink2);white-space:nowrap}
+.pill.l1{background:var(--accent-soft);color:var(--accent-text)}.pill.l2{background:var(--warn-soft);color:var(--warn)}.pill.l3{background:var(--bad-soft);color:var(--bad)}
+.ctl{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:600;margin-left:6px;white-space:nowrap}
+.ctl.bad{background:var(--bad-soft);color:var(--bad)}.ctl.warn{background:var(--warn-soft);color:var(--warn)}.ctl.own{background:var(--own-soft);color:var(--own)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface2);border-radius:10px;padding:10px 12px}
+.kpi span{display:block;font-size:12px;color:var(--ink2)}
+.kpi b{display:block;font:800 22px Montserrat,var(--font);letter-spacing:-.01em;white-space:nowrap;margin-top:2px}
+.kpi b i{font:500 12px var(--font);color:var(--ink2);font-style:normal}
+.kpi.bad b{color:var(--bad)}
+.kb{height:6px;background:var(--line);border-radius:99px;margin-top:6px;overflow:hidden}.kb u{display:block;height:100%;background:var(--accent);border-radius:99px}
+.prog{min-width:120px}.prog .kb{margin-top:3px}
+.sm{display:block;font-size:12px;color:var(--ink2)}
+details.hint{margin:-4px 0 12px}details.hint summary{cursor:pointer;color:var(--ink2);font-size:12.5px}
+details summary{cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:flex;gap:5px;align-items:center;font-size:12.5px;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.chips input{width:auto}
+.code{font:600 15px var(--mono);letter-spacing:.08em}
+.codeShow{font:800 30px Montserrat,var(--font);letter-spacing:.12em;color:var(--accent-text);margin:6px 0}
+.calc{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;background:var(--surface2);border-radius:10px;padding:12px 14px;margin-top:12px}
+.calc label{width:150px}.calc .res b{font:800 20px Montserrat,var(--font)}
 .hide{display:none!important}
-.auth{max-width:420px;margin:40px auto}
-.auth .switch{background:none;border:0;color:var(--acc);font:600 15px "Red Hat Text",sans-serif;cursor:pointer;padding:8px 0}
-.calc{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;background:var(--bg);border-radius:12px;padding:14px 16px;margin-top:16px}
-.codeShow{font:700 34px "Red Hat Display",sans-serif;letter-spacing:4px;color:var(--acc);margin:6px 0}
-.calc input{width:120px}.calc .res{font-size:15px}.calc .res b{font:700 22px "Red Hat Display",sans-serif;color:var(--acc)}
-@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+#login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:var(--bg)}
+#login form{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:12px}
+#login .lt{display:flex;align-items:center;gap:10px}#login h2{font-size:18px}
+#login input.pin{font-size:22px;letter-spacing:.25em;text-align:center}
+#login .link{background:none;border:0;color:var(--ink2);text-decoration:underline;cursor:pointer;font-size:12.5px;justify-self:start;padding:0}
+#lgErr{color:var(--bad);min-height:18px}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.8em;margin-inline-start:-8em;color:var(--ink2);font-size:12px}.stack td:empty{display:none}.tw{border:0}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
 </head>
 <body>
-<header class="top">
-  <div class="row">
-    <div><h1>Баллы дисциплины</h1><small id="status">Загрузка…</small></div>
-    <div class="ctl hide" id="topCtl">
-      <span id="branchWrap"><label for="branch">Филиал</label> <select id="branch"></select></span>
-      <label for="month">Месяц</label><input type="month" id="month">
-      <button type="button" id="logout">Выйти</button>
+<div id="login" class="hide">
+  <form id="lgForm" autocomplete="off">
+    <div class="lt"><span class="mark">M</span><h2>The MART · Баллы дисциплины</h2></div>
+    <p class="muted" style="margin:0" id="lgHint">Введите ваш личный код доступа.</p>
+    <label id="lgPinL">Код доступа<input id="lgPin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12"></label>
+    <div id="lgEmailBox" class="hide" style="display:grid;gap:12px">
+      <label>Email<input id="lgEmail" type="email" autocomplete="email"></label>
+      <label>Пароль<input id="lgPass" type="password" autocomplete="current-password"></label>
     </div>
+    <div id="lgErr" aria-live="polite"></div>
+    <button class="btn" id="lgBtn">Войти</button>
+    <button class="link" type="button" id="lgMode">Вход владельца по email</button>
+    <button class="link hide" type="button" id="lgSignup">Нет аккаунта владельца? Зарегистрироваться</button>
+  </form>
+</div>
+
+<header class="top hide" id="hdr">
+  <div class="wrap topin">
+    <div class="brand"><span class="mark">M</span><div><h1>The MART</h1><small>Баллы дисциплины</small></div></div>
+    <nav id="tabs" role="tablist">
+      <button role="tab" data-t="journal" aria-selected="true">Журнал</button>
+      <button role="tab" data-t="totals" aria-selected="false">Итоги</button>
+      <button role="tab" data-t="staff" aria-selected="false">Сотрудники</button>
+      <button role="tab" data-t="catalog" aria-selected="false">Справочник</button>
+      <button role="tab" data-t="settings" aria-selected="false">Настройки</button>
+      <button role="tab" data-t="access" aria-selected="false" class="hide" id="accessTab">Доступ</button>
+    </nav>
+    <div class="who"><span id="whoName"></span><span class="role" id="whoRole"></span><button type="button" id="logout">Выйти</button></div>
   </div>
-  <nav class="tabs hide" role="tablist" id="tabs">
-    <button role="tab" data-t="journal" aria-selected="true">Журнал</button>
-    <button role="tab" data-t="totals" aria-selected="false">Итоги</button>
-    <button role="tab" data-t="staff" aria-selected="false">Сотрудники</button>
-    <button role="tab" data-t="catalog" aria-selected="false">Справочник</button>
-    <button role="tab" data-t="settings" aria-selected="false">Настройки</button>
-    <button role="tab" data-t="users" aria-selected="false" class="hide" id="usersTab">Пользователи</button>
-  </nav>
 </header>
-<main>
-<section id="auth" class="auth hide">
-  <form class="panel" id="authForm">
-    <h2 id="authTitle">Вход по коду</h2>
-    <div class="grid" id="codeBox">
-      <div class="wide"><label for="aCode">Ваш код доступа</label><input id="aCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PM-Q2XR" style="font-size:22px;letter-spacing:2px;text-transform:uppercase"></div>
-    </div>
-    <div class="grid hide" id="emailBox">
-      <div class="wide"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email"></div>
-      <div class="wide"><label for="aPass">Пароль</label><input id="aPass" type="password" autocomplete="current-password" minlength="6"></div>
-    </div>
-    <div class="actions"><button class="b acc" type="submit" id="authBtn">Войти</button></div>
-    <button class="switch" type="button" id="authMode">Войти по email (для администратора)</button>
-    <button class="switch hide" type="button" id="authSwitch" style="display:block">Нет аккаунта? Зарегистрироваться</button>
-    <div id="aMsg"></div>
-    <p class="note" id="authNote">Код выдаёт администратор. Если код потерян — попросите новый.</p>
-  </form>
-</section>
 
-<section id="journal" class="hide">
-  <form class="panel" id="entryForm">
-    <h2>Записать нарушение</h2>
-    <div class="grid">
-      <div><label for="fDate">Дата</label><input type="date" id="fDate" required></div>
-      <div><label for="fEmp">Сотрудник</label><select id="fEmp" required></select></div>
-      <div class="wide"><label for="fViol">Нарушение — начните вводить код или слово</label><input id="fViol" list="violList" autocomplete="off" required placeholder="О-01 или «опоздание»"><datalist id="violList"></datalist></div>
-      <div><label for="fQty">Количество</label><input type="number" id="fQty" min="1" step="1" value="1"></div>
-      <div><label for="fBy">Кто зафиксировал</label><input id="fBy" placeholder="Ваше имя"></div>
-      <div class="wide"><label for="fCom">Комментарий</label><input id="fCom" placeholder="Необязательно"></div>
+<main class="wrap hide" id="app">
+  <div class="card" style="margin-bottom:16px">
+    <div class="bar">
+      <label>Месяц<input type="month" id="month"></label>
+      <label id="branchWrap">Филиал<select id="branch"></select></label>
+      <span class="muted" id="status" style="font-size:12.5px;padding-bottom:8px"></span>
     </div>
-    <div class="actions"><button class="b acc" type="submit">Записать</button><span class="preview" id="fPrev"></span></div>
-    <div id="fMsg"></div>
-  </form>
-  <details class="panel">
-    <summary>Быстрый ввод по шаблону (например, из Telegram)</summary>
-    <p class="note">Одна строка — одно нарушение: <b>[дата |] код | ФИО | количество | комментарий</b>. Дату и всё после ФИО можно не писать. Пример: <code>25.11 | О-01 | Иванов Алексей | 1 | опоздал на 20 мин</code></p>
-    <textarea id="bulk" placeholder="О-01 | Иванов Алексей&#10;27.11 | М-03 | Сидоров Тимур | 6 | нет ценников на молочке"></textarea>
-    <div class="actions"><button class="b ghost" type="button" id="bulkCheck">Проверить</button><button class="b acc hide" type="button" id="bulkSave">Записать всё</button></div>
-    <div id="bulkOut"></div>
-  </details>
-  <div class="panel">
-    <h2 id="jTitle">Записи за месяц</h2>
-    <input id="jSearch" placeholder="Поиск по ФИО или нарушению" style="margin-bottom:12px">
-    <div id="jList"></div>
   </div>
-</section>
 
-<section id="totals" class="hide">
-  <div class="panel">
-    <h2 id="tTitle">Итоги</h2>
-    <div class="kpis" id="tKpi"></div>
-    <div class="scroll" id="tTable"></div>
-    <div class="actions"><button class="b ghost" type="button" id="tCopy">Скопировать для Excel</button><span class="note" id="tCopyMsg"></span></div>
-    <p class="note" id="tNote"></p>
-  </div>
-</section>
+  <section id="journal" class="view">
+    <form class="card" id="entryForm">
+      <h2>Записать нарушение</h2>
+      <div class="fgrid">
+        <label>Дата<input type="date" id="fDate" required></label>
+        <label>Сотрудник<select id="fEmp" required></select></label>
+        <label class="wide">Нарушение — начните вводить код или слово<input id="fViol" list="violList" autocomplete="off" required placeholder="О-01 или «опоздание»"><datalist id="violList"></datalist></label>
+        <label>Количество<input type="number" id="fQty" min="1" step="1" value="1"></label>
+        <label>Кто зафиксировал<input id="fBy"></label>
+        <label class="wide">Комментарий<input id="fCom" placeholder="Необязательно"></label>
+      </div>
+      <div class="actions"><button class="btn" type="submit">Записать</button><span class="preview" id="fPrev"></span></div>
+      <div id="fMsg"></div>
+    </form>
+    <details class="card" id="bulkCard">
+      <summary><b>Быстрый ввод по шаблону</b> <span class="muted">— например, из Telegram</span></summary>
+      <p class="sub" style="margin-top:10px">Одна строка — одно нарушение: <b>[дата |] код | ФИО | количество | комментарий</b>. Пример: <span class="mono">25.11 | О-01 | Иванов Алексей | 1 | опоздал на 20 мин</span></p>
+      <textarea id="bulk" placeholder="О-01 | Иванов Алексей&#10;27.11 | М-03 | Сидоров Тимур | 6 | нет ценников"></textarea>
+      <div class="actions"><button class="ghost" type="button" id="bulkCheck">Проверить</button><button class="btn hide" type="button" id="bulkSave">Записать всё</button></div>
+      <div id="bulkOut"></div>
+    </details>
+    <div class="card">
+      <h2 id="jTitle">Записи за месяц</h2>
+      <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="jSearch" placeholder="ФИО, код или нарушение"></label></div>
+      <div id="jList"></div>
+    </div>
+  </section>
 
-<section id="staff" class="hide">
-  <form class="panel" id="empForm">
-    <h2>Добавить сотрудника</h2>
-    <div class="grid">
-      <div><label for="eName">ФИО</label><input id="eName" required></div>
-      <div><label for="ePos">Должность</label><input id="ePos" list="posList" placeholder="Кассир"><datalist id="posList"><option value="Кассир"><option value="Продавец-консультант"><option value="Менеджер"><option value="Кладовщик"><option value="Бариста"></datalist></div>
-      <div><label for="eBranch">Филиал</label><select id="eBranch"></select></div>
-      <div><label for="eSal">Зарплата в месяц, сум</label><input id="eSal" type="number" min="0" step="10000" placeholder="5000000"></div>
+  <section id="totals" class="view hide">
+    <div class="card">
+      <h2 id="tTitle">Итоги</h2>
+      <div class="kpis" id="tKpi"></div>
+      <div id="tTable"></div>
+      <div class="actions"><button class="ghost" type="button" id="tCopy">Скопировать для Excel</button><span class="muted" id="tCopyMsg"></span></div>
+      <p class="sub" id="tNote" style="margin:10px 0 0"></p>
     </div>
-    <div class="actions"><button class="b" type="submit">Добавить</button></div>
-    <div id="eMsg"></div>
-  </form>
-  <div class="panel"><h2>Сотрудники</h2><p class="note">Изменения сохраняются, когда выходите из поля. ФИО пишите так же, как их будут писать в Telegram. Зарплата нужна для лимита удержания.</p><div class="scroll" id="eList"></div></div>
-</section>
+  </section>
 
-<section id="catalog" class="hide">
-  <div class="panel">
-    <h2>Справочник нарушений</h2>
-    <div class="grid" style="margin-bottom:12px">
-      <div><label for="cSearch">Поиск</label><input id="cSearch" placeholder="Код или слово"></div>
-      <div><label for="cSec">Раздел</label><select id="cSec"></select></div>
-    </div>
-    <p class="note" id="cNote"></p>
-    <div id="cList"></div>
-  </div>
-  <form class="panel hide" id="cAdd">
-    <h2>Добавить нарушение</h2>
-    <div class="grid">
-      <div><label for="caCode">Код</label><input id="caCode" required placeholder="О-41"></div>
-      <div class="wide"><label for="caName">Название</label><input id="caName" required></div>
-      <div><label for="caSec">Раздел</label><input id="caSec" list="secList" required><datalist id="secList"></datalist></div>
-      <div><label for="caPts">Баллы</label><input id="caPts" type="number" min="0" step="0.5" required></div>
-      <div><label class="chk" style="margin-top:30px"><input type="checkbox" id="caSev"> Серьёзное</label></div>
-    </div>
-    <div class="actions"><button class="b" type="submit">Добавить в справочник</button></div>
-    <div id="caMsg"></div>
-  </form>
-</section>
+  <section id="staff" class="view hide">
+    <form class="card" id="empForm">
+      <h2>Добавить сотрудника</h2>
+      <div class="fgrid">
+        <label>ФИО<input id="eName" required></label>
+        <label>Должность<input id="ePos" list="posList" placeholder="Кассир"><datalist id="posList"><option value="Кассир"><option value="Продавец-консультант"><option value="Менеджер"><option value="Кладовщик"><option value="Бариста"></datalist></label>
+        <label>Филиал<select id="eBranch"></select></label>
+        <label>Зарплата в месяц, сум<input id="eSal" type="number" min="0" step="10000" placeholder="5000000"></label>
+      </div>
+      <div class="actions"><button class="btn" type="submit">Добавить</button></div>
+      <div id="eMsg"></div>
+    </form>
+    <div class="card"><h2>Сотрудники</h2><p class="sub">Изменения сохраняются, когда выходите из поля. ФИО пишите так же, как их будут писать в Telegram. Зарплата нужна для лимита удержания.</p><div id="eList"></div></div>
+  </section>
 
-<section id="settings" class="hide">
-  <form class="panel" id="sForm">
-    <h2>Пороги штрафа и меры</h2>
-    <div class="grid">
-      <div><label for="sTarget">Настройки для</label><select id="sTarget"></select></div>
-      <div id="sOwnWrap" class="hide"><label class="chk" style="margin-top:30px"><input type="checkbox" id="sOwn"> Свои настройки для этого филиала</label></div>
+  <section id="catalog" class="view hide">
+    <div class="card">
+      <h2>Справочник нарушений</h2>
+      <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="cSearch" placeholder="Код или слово"></label><label>Раздел<select id="cSec"></select></label></div>
+      <p class="sub" id="cNote" style="margin:0 0 12px"></p>
+      <div id="cList"></div>
     </div>
-    <p class="note" id="sTargetNote"></p>
-    <h3>Пороги</h3>
-    <p class="note">Штраф за месяц = фиксированная сумма порога + доплата за каждый балл сверх начала порога. Хотите строго «100 баллов = 1 000 000» — ставьте фиксированные суммы. Хотите линейно — один порог от 0 с доплатой 10 000 за балл.</p>
-    <div class="scroll" id="sScale"></div>
-    <div class="actions"><button class="b ghost" type="button" id="sAddRow">+ Добавить порог</button></div>
-    <h3>Как считать</h3>
-    <div class="grid">
-      <div><label for="sWin">Уровень меры считается по баллам</label><select id="sWin"><option value="month">за календарный месяц</option><option value="days">за последние N дней (скользящее окно)</option></select></div>
-      <div id="sDaysWrap"><label for="sDays">N дней</label><input id="sDays" type="number" min="7" max="730" step="1"></div>
-      <div><label for="sCap">Лимит удержания от зарплаты</label><select id="sCap"><option value="30">30% (по умолчанию в законе)</option><option value="50">50% (если прописано в правилах распорядка)</option><option value="100">без лимита</option></select></div>
-    </div>
-    <h3>Повторные нарушения</h3>
-    <div class="grid">
-      <div><label class="chk" style="margin-top:30px"><input type="checkbox" id="rOn"> Увеличивать баллы за повтор</label></div>
-      <div><label for="rDays">Повтор, если то же нарушение было за последние, дней</label><input id="rDays" type="number" min="1" max="365"></div>
-      <div><label for="rM2">2-й раз — множитель</label><input id="rM2" type="number" min="1" step="0.1"></div>
-      <div><label for="rM3">3-й раз и далее — множитель</label><input id="rM3" type="number" min="1" step="0.1"></div>
-    </div>
-    <p class="note">Пример: опоздание 5 б. При множителях 1,5 и 2 второе опоздание за 30 дней даст 7,5 б., третье и следующие — по 10 б. Уже сделанные записи не пересчитываются.</p>
-    <p class="note">Штраф всегда считается по баллам календарного месяца. Скользящее окно влияет только на уровень меры: так систематический нарушитель не «обнуляется» 1-го числа (так делают Walmart, Target, Amazon).</p>
-    <div class="calc"><div><label for="sCalc">Проверка: баллов за месяц</label><input id="sCalc" type="number" min="0" value="100"></div><div class="res" id="sCalcRes"></div></div>
-    <div class="actions"><button class="b" type="submit" id="sSave">Сохранить</button></div>
-    <div id="sMsg"></div>
-    <p class="note">По Трудовому кодексу Узбекистана взыскания — выговор, штраф (до 30% среднемесячной зарплаты, до 50% если это есть в правилах распорядка) и увольнение. До взыскания — письменная объяснительная; за один проступок — одно взыскание, не позднее месяца со дня обнаружения.</p>
-  </form>
-  <div class="panel" id="brPanel">
-    <h2>Филиалы</h2>
-    <form id="brForm" class="actions" style="margin:0 0 12px"><input id="brName" placeholder="Название филиала" style="max-width:320px" required><button class="b" type="submit">Добавить филиал</button></form>
-    <div id="brList"></div><div id="brMsg"></div>
-  </div>
-</section>
+    <form class="card hide" id="cAdd">
+      <h2>Добавить нарушение</h2>
+      <div class="fgrid">
+        <label>Код<input id="caCode" required placeholder="О-41"></label>
+        <label class="wide">Название<input id="caName" required></label>
+        <label>Раздел<input id="caSec" list="secList" required><datalist id="secList"></datalist></label>
+        <label>Баллы<input id="caPts" type="number" min="0" step="0.5" required></label>
+        <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="caSev"> Серьёзное</label>
+      </div>
+      <div class="actions"><button class="btn" type="submit">Добавить в справочник</button></div>
+      <div id="caMsg"></div>
+    </form>
+  </section>
 
-<section id="users" class="hide">
-  <form class="panel" id="uForm">
-    <h2>Добавить пользователя</h2>
-    <div class="grid">
-      <div><label for="uName">Имя</label><input id="uName" placeholder="Каримова Н." required></div>
-      <div><label for="uType">Вход</label><select id="uType"><option value="code">По коду (рекомендуется)</option><option value="email">По email и паролю</option></select></div>
-      <div id="uEmailWrap" class="hide"><label for="uEmail">Email</label><input id="uEmail" type="email"></div>
-      <div><label for="uRole">Роль</label><select id="uRole"><option value="manager">Управляющий</option><option value="admin">Администратор</option></select></div>
-      <div><label for="uBranch">Филиал</label><select id="uBranch"></select></div>
+  <section id="settings" class="view hide">
+    <form class="card" id="sForm">
+      <h2>Пороги штрафа за месяц</h2>
+      <details class="hint"><summary>Как считается</summary><p class="sub" style="margin:6px 0 0">Баллы сотрудника за месяц сравниваются с порогами. Штраф = сумма порога + доплата за каждый балл сверх начала порога. Пример: порог «от 100 баллов — 1 000 000 сум» значит, что сотрудник, набравший 100 баллов и больше, получает штраф 1 000 000. Для линейного расчёта оставьте один порог от 0 с доплатой 10 000 за балл. К удержанию идёт меньшее из штрафа и лимита от зарплаты.</p></details>
+      <div class="bar" style="margin-bottom:10px"><label>Настройки для<select id="sTarget"></select></label><label class="chk hide" id="sOwnWrap" style="padding-bottom:8px"><input type="checkbox" id="sOwn"> Свои настройки для этого филиала</label></div>
+      <p class="sub" id="sTargetNote" style="margin:0 0 10px"></p>
+      <div id="sScale"></div>
+      <div class="actions"><button class="ghost" type="button" id="sAddRow">+ Добавить порог</button></div>
+      <div class="calc"><label>Проверка: баллов за месяц<input id="sCalc" type="number" min="0" value="100"></label><div class="res" id="sCalcRes"></div></div>
+
+      <h3>Повторные нарушения</h3>
+      <div class="fgrid">
+        <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="rOn"> Увеличивать баллы за повтор</label>
+        <label>Повтор, если то же нарушение было за, дней<input id="rDays" type="number" min="1" max="365"></label>
+        <label>2-й раз — множитель<input id="rM2" type="number" min="1" step="0.1"></label>
+        <label>3-й раз и далее — множитель<input id="rM3" type="number" min="1" step="0.1"></label>
+      </div>
+      <p class="sub" style="margin:8px 0 0">Пример: опоздание 5 б. При множителях 1,5 и 2 второе опоздание за 30 дней даст 7,5 б., третье и следующие — по 10 б.</p>
+
+      <h3>Расчёт и лимит</h3>
+      <div class="fgrid">
+        <label>Уровень меры по баллам<select id="sWin"><option value="month">за календарный месяц</option><option value="days">за последние N дней (скользящее окно)</option></select></label>
+        <label id="sDaysWrap">N дней<input id="sDays" type="number" min="7" max="730" step="1"></label>
+        <label>Лимит удержания от зарплаты<select id="sCap"><option value="30">30% (по умолчанию в законе)</option><option value="50">50% (если прописано в правилах распорядка)</option><option value="100">без лимита</option></select></label>
+      </div>
+      <p class="sub" style="margin:8px 0 0">Штраф всегда считается по баллам календарного месяца. Скользящее окно влияет только на уровень меры — так систематический нарушитель не «обнуляется» 1-го числа.</p>
+      <div class="actions"><button class="btn" type="submit" id="sSave">Сохранить</button></div>
+      <div id="sMsg"></div>
+      <p class="sub" style="margin:12px 0 0">Трудовой кодекс Узбекистана: взыскания — выговор, штраф (до 30% среднемесячной зарплаты, до 50% если это есть в правилах распорядка) и увольнение. До взыскания — письменная объяснительная; за один проступок — одно взыскание, не позднее месяца со дня обнаружения.</p>
+    </form>
+    <div class="card" id="brCard">
+      <h2>Филиалы</h2>
+      <form id="brForm" class="bar" style="margin-bottom:12px"><label style="flex:1;max-width:320px">Название филиала<input id="brName" required></label><button class="btn" type="submit">Добавить филиал</button></form>
+      <div id="brList"></div><div id="brMsg"></div>
     </div>
-    <div class="actions"><button class="b" type="submit">Добавить</button></div>
-    <div id="uMsg"></div>
-    <div id="uCode"></div>
-    <p class="note">Управляющий записывает нарушения и ведёт сотрудников только своего филиала (или всех, если выбрано «Все филиалы»). Администратор видит всё и меняет справочник, настройки, филиалы и пользователей. При входе по коду приложение покажет код один раз — передайте его человеку. При входе по email человек сам регистрируется на сайте с этим email.</p>
-  </form>
-  <div class="panel"><h2>Пользователи</h2><div class="scroll" id="uList"></div></div>
-</section>
+  </section>
+
+  <section id="access" class="view hide">
+    <form class="card" id="uForm">
+      <h2>Настройки входа · личные коды</h2>
+      <p class="sub">Каждому сотруднику — свой код из 8 цифр. Код видит только владелец. Удалили или отключили код — вход по нему сразу перестаёт работать.</p>
+      <div class="fgrid">
+        <label>Имя<input id="uName" placeholder="Каримова Н." required></label>
+        <label>Доступ<select id="uRole"><option value="inspector">Проверяющий — записывает нарушения</option><option value="full">Полный — ещё сотрудники, справочник, настройки</option><option value="viewer">Просмотр — только смотрит</option></select></label>
+        <div class="wide"><span class="sm" style="margin-bottom:4px">Филиалы</span><div class="chips" id="uBranches"></div></div>
+      </div>
+      <div class="actions"><button class="btn" type="submit">Выдать код</button><button class="ghost" type="button" id="uSelfCode">Код для меня (владелец)</button></div>
+      <div id="uMsg"></div><div id="uCode"></div>
+    </form>
+    <div class="card"><h2>Кто имеет доступ</h2><div id="uList"></div></div>
+  </section>
 </main>
+
 <script>
 {
 const SB_URL='https://ethxczunntvaoalkbuus.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0aHhjenVubnR2YW9hbGtidXVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjY0NzgsImV4cCI6MjExMTk0MjQ3OH0.85MM2SQ1npIil9ZRZilc9ai0wj8GTFheiArCNgxvKoo';
 const $=id=>document.getElementById(id);
-const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a==='text')e.textContent=v;else if(a.startsWith('on'))e.addEventListener(a.slice(2),v);else if(v!=null&&v!==false)e.setAttribute(a,v===true?'':v)}for(const c of k.flat())if(c!=null)e.append(c);return e};
+const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a==='text')e.textContent=v;else if(a.startsWith('on'))e.addEventListener(a.slice(2),v);else if(v!=null&&v!==false)e.setAttribute(a,v===true?'':v)}for(const c of k.flat())if(c!=null&&c!==false)e.append(c);return e};
 const money=n=>Math.round(n).toLocaleString('ru-RU')+' сум';
 const num=n=>(Math.round(n*10)/10).toLocaleString('ru-RU');
 const pad=n=>String(n).padStart(2,'0');
@@ -257,89 +297,93 @@ const dm=d=>d.split('-').reverse().slice(0,2).join('.');
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 const monthName=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
+const ROLES={owner:'Владелец',full:'Полный доступ',inspector:'Проверяющий',viewer:'Просмотр'};
+const tbl=(head,rows,numIdx=[])=>h('div',{class:'tw'},h('table',{class:'stack'},h('thead',{},h('tr',{},head.map((t,i)=>h('th',{class:numIdx.includes(i)?'n':null,text:t})))),h('tbody',{},rows)));
 
-if(!window.supabase){$('status').textContent='Не удалось загрузить библиотеку. Обновите страницу.';throw new Error('no supabase')}
+if(!window.supabase){document.body.textContent='Не удалось загрузить программу. Обновите страницу.';throw new Error('no supabase')}
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
 
-let me=null,myRole=null,myBranch=null;
+let me=null,myRole=null,myBranches=null,myName='';
 const DEF_REPEAT={enabled:true,days:30,mults:[1,1.5,2]};
 let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT};
 let branches=[],catalog=[],emps=[],allEntries=[],users=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();$('fBy').value=ls.get('by')||'';
-const isAdmin=()=>myRole==='admin';
-const limited=()=>!isAdmin()&&!!myBranch;
+const isOwner=()=>myRole==='owner';
+const isEditor=()=>myRole==='owner'||myRole==='full';
+const canWrite=()=>isEditor()||myRole==='inspector';
+const limited=()=>!isOwner()&&Array.isArray(myBranches)&&myBranches.length>0;
+const myBrList=()=>limited()?branches.filter(b=>myBranches.includes(b.id)):branches;
 
 function status(t){$('status').textContent=t}
-function msg(box,t,ok){const b=$(box);b.replaceChildren(t?h('div',{class:'msg'+(ok?' ok':''),text:t}):'');if(ok)setTimeout(()=>{if(b.textContent===t)b.replaceChildren()},4000)}
-function errText(e){const m=(e&&(e.message||e.error_description))||'';if(/duplicate|unique/i.test(m))return 'Такая запись уже есть.';if(/row-level|permission|policy/i.test(m))return 'Нет прав на это действие (проверьте филиал).';if(/foreign key/i.test(m))return 'Нельзя удалить: есть связанные записи.';return 'Ошибка: '+(m||'не удалось сохранить')}
+function msg(box,t,kind){const b=$(box);b.replaceChildren(t?h('div',{class:'banner'+(kind?' '+kind:''),text:t}):'');if(kind==='ok')setTimeout(()=>{if(b.textContent===t)b.replaceChildren()},4000)}
+function errText(e){const m=(e&&(e.message||e.error_description))||'';if(/duplicate|unique/i.test(m))return 'Такая запись уже есть.';if(/row-level|permission|policy/i.test(m))return 'Нет прав на это действие.';if(/foreign key/i.test(m))return 'Нельзя удалить: есть связанные записи.';return 'Ошибка: '+(m||'не удалось сохранить')}
 
-/* tabs */
-const tabs=[...document.querySelectorAll('.tabs button')];
-const SECTIONS=['journal','totals','staff','catalog','settings','users'];
-function showTab(t){if(!SECTIONS.includes(t)||(t==='users'&&!isAdmin()))t='journal';for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
+/* ---------- вкладки ---------- */
+const tabs=[...document.querySelectorAll('#tabs button')];
+const SECTIONS=['journal','totals','staff','catalog','settings','access'];
+function showTab(t){if(!SECTIONS.includes(t)||(t==='access'&&!isOwner()))t='journal';for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
-/* auth */
-let signup=false,emailMode=false;
-const CODE_ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const normCode=c=>String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');
-function genCode(){const a=new Uint32Array(8);crypto.getRandomValues(a);return [...a].map(x=>CODE_ABC[x%CODE_ABC.length]).join('').replace(/^(.{4})/,'$1-')}
-async function codeCreds(code){const n=normCode(code);const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('discipline-mart:'+n));const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');return{email:'c'+hex.slice(0,32)+'@code.discipline-mart.app',password:'DM-'+n}}
-function authUi(){$('codeBox').classList.toggle('hide',emailMode);$('emailBox').classList.toggle('hide',!emailMode);$('authSwitch').classList.toggle('hide',!emailMode);
-  $('authTitle').textContent=!emailMode?'Вход по коду':signup?'Регистрация':'Вход по email';$('authBtn').textContent=emailMode&&signup?'Зарегистрироваться':'Войти';
-  $('authMode').textContent=emailMode?'Войти по коду':'Войти по email (для администратора)';$('authSwitch').textContent=signup?'Уже есть аккаунт? Войти':'Нет аккаунта? Зарегистрироваться';
-  $('aPass').autocomplete=signup?'new-password':'current-password';$('authNote').textContent=emailMode?'Зарегистрироваться можно только с email, который администратор добавил в список.':'Код выдаёт администратор. Если код потерян — попросите новый.';msg('aMsg','')}
-$('authMode').addEventListener('click',()=>{emailMode=!emailMode;signup=false;authUi()});
-$('authSwitch').addEventListener('click',()=>{signup=!signup;authUi()});
-$('authForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('authBtn');
-  if(!emailMode){const n=normCode($('aCode').value);if(n.length!==8)return msg('aMsg','Код — 8 символов, например K7PM-Q2XR.');btn.disabled=true;const cr=await codeCreds(n);const{error}=await sb.auth.signInWithPassword(cr);btn.disabled=false;if(error)msg('aMsg',/Invalid login/i.test(error.message)?'Неверный код. Проверьте его или попросите новый у администратора.':/rate|too many/i.test(error.message)?'Слишком много попыток. Подождите несколько минут.':'Ошибка: '+error.message);return}
-  const email=$('aEmail').value.trim().toLowerCase(),password=$('aPass').value;if(!email||password.length<6)return msg('aMsg','Введите email и пароль (не короче 6 символов).');btn.disabled=true;
-  try{if(signup){const{data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(!data.session){const r=await sb.auth.signInWithPassword({email,password});if(r.error)throw r.error}}
-    else{const{error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}}
-  catch(err){const m=err.message||'';msg('aMsg',/Database error|NOT_ALLOWED/i.test(m)?'Этот email не в списке. Попросите администратора добавить его во вкладке «Пользователи».':/Invalid login/i.test(m)?'Неверный email или пароль.':/already registered/i.test(m)?'Этот email уже зарегистрирован — нажмите «Войти».':/not confirmed/i.test(m)?'Email не подтверждён. Попросите администратора проверить список.':/Password should/i.test(m)?'Пароль должен быть не короче 6 символов.':'Ошибка: '+m)}
+/* ---------- вход по личному коду ---------- */
+const CODE_DOMAIN='@code.discipline-mart.app';
+async function pinCreds(pin){const n=String(pin).replace(/\D/g,'');const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('discipline-mart:'+n));const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');return{email:'p'+hex.slice(0,32)+CODE_DOMAIN,password:'DM-'+n}}
+function newPin(){const used=new Set(users.map(u=>u.pin).filter(Boolean));for(;;){const a=new Uint32Array(1);crypto.getRandomValues(a);const p=String(10000000+a[0]%90000000);if(!used.has(p))return p}}
+let emailMode=false,signup=false;
+function lgUi(){$('lgPinL').classList.toggle('hide',emailMode);$('lgEmailBox').classList.toggle('hide',!emailMode);$('lgSignup').classList.toggle('hide',!emailMode);
+  $('lgHint').textContent=emailMode?(signup?'Регистрация владельца по email.':'Вход владельца по email и паролю.'):'Введите ваш личный код доступа.';
+  $('lgMode').textContent=emailMode?'Вход по личному коду':'Вход владельца по email';$('lgSignup').textContent=signup?'Уже есть аккаунт? Войти':'Нет аккаунта владельца? Зарегистрироваться';$('lgBtn').textContent=signup?'Зарегистрироваться':'Войти';$('lgErr').textContent=''}
+$('lgMode').addEventListener('click',()=>{emailMode=!emailMode;signup=false;lgUi();(emailMode?$('lgEmail'):$('lgPin')).focus()});
+$('lgSignup').addEventListener('click',()=>{signup=!signup;lgUi()});
+$('lgForm').addEventListener('submit',async e=>{e.preventDefault();const err=$('lgErr'),btn=$('lgBtn');err.textContent='';btn.disabled=true;
+  try{if(!emailMode){const pin=$('lgPin').value.replace(/\D/g,'');if(pin.length!==8)throw new Error('Код — 8 цифр');const{error}=await sb.auth.signInWithPassword(await pinCreds(pin));if(error)throw error}
+    else{const email=$('lgEmail').value.trim().toLowerCase(),password=$('lgPass').value;if(!email||password.length<6)throw new Error('Введите email и пароль (не короче 6 символов)');
+      if(signup){const{data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(!data.session){const r=await sb.auth.signInWithPassword({email,password});if(r.error)throw r.error}}
+      else{const{error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}}}
+  catch(x){const m=x.message||'';err.textContent=/Invalid login/i.test(m)?(emailMode?'Неверный email или пароль':'Неверный код'):/rate|too many/i.test(m)?'Слишком много попыток. Подождите несколько минут.':/Database error|NOT_ALLOWED/i.test(m)?'Этот email не в списке доступа.':/already registered/i.test(m)?'Этот email уже зарегистрирован — войдите.':/fetch|network/i.test(m)?'Нет связи с сервером. Если программой долго не пользовались, откройте панель Supabase и нажмите «Restore project».':m}
   btn.disabled=false});
 $('logout').addEventListener('click',()=>sb.auth.signOut());
 
-function showAuth(){me=null;myRole=null;for(const s of SECTIONS)$(s).classList.add('hide');$('tabs').classList.add('hide');$('topCtl').classList.add('hide');$('auth').classList.remove('hide');status('Войдите, чтобы продолжить')}
-let myName='';
-async function enter(session){me=session.user;const{data:u}=await sb.from('app_users').select('role,branch_id,display_name,login_type').eq('email',me.email.toLowerCase()).maybeSingle();
-  if(!u){showAuth();msg('aMsg',me.email.endsWith('@code.discipline-mart.app')?'Этот код больше не действует. Попросите новый у администратора.':'Ваш email ('+me.email+') не в списке пользователей. Попросите администратора добавить его.');await sb.auth.signOut();return}
-  myName=u.display_name||'';if(myName&&!$('fBy').value)$('fBy').value=myName;myRole=u.role;myBranch=u.role==='admin'?null:u.branch_id;if(limited())curBranch=myBranch;
-  $('auth').classList.add('hide');$('tabs').classList.remove('hide');$('topCtl').classList.remove('hide');$('usersTab').classList.toggle('hide',!isAdmin());$('brPanel').classList.toggle('hide',!isAdmin());
+function showLogin(){me=null;myRole=null;$('login').classList.remove('hide');$('hdr').classList.add('hide');$('app').classList.add('hide');lgUi();setTimeout(()=>$('lgPin').focus(),50)}
+async function enter(session){me=session.user;const{data:u}=await sb.from('app_users').select('role,branches,display_name,active').eq('email',me.email.toLowerCase()).maybeSingle();
+  if(!u||!u.active){await sb.auth.signOut();showLogin();$('lgErr').textContent=me.email.endsWith(CODE_DOMAIN)?'Этот код больше не действует. Попросите новый у владельца.':'Этого email нет в списке доступа.';return}
+  myRole=u.role;myBranches=Array.isArray(u.branches)&&u.branches.length?u.branches:null;myName=u.display_name||(myRole==='owner'?'Владелец':'');
+  if(myName&&!$('fBy').value)$('fBy').value=myName;
+  $('login').classList.add('hide');$('hdr').classList.remove('hide');$('app').classList.remove('hide');
+  $('whoName').textContent=myName;$('whoRole').textContent=ROLES[myRole]||myRole;$('accessTab').classList.toggle('hide',!isOwner());
   showTab(location.hash.slice(1));await loadAll()}
 let lastUid;
-sb.auth.onAuthStateChange((ev,session)=>{const uid=session?.user?.id||null;if(uid===lastUid)return;lastUid=uid;setTimeout(()=>{session?enter(session):showAuth()},0)});
-setTimeout(()=>{if(lastUid===undefined){lastUid=null;showAuth()}},5000);
+sb.auth.onAuthStateChange((ev,session)=>{const uid=session?.user?.id||null;if(uid===lastUid)return;lastUid=uid;setTimeout(()=>{session?enter(session):showLogin()},0)});
+setTimeout(()=>{if(lastUid===undefined){lastUid=null;showLogin()}},5000);
 
-/* config */
+/* ---------- настройки и пороги ---------- */
 const brName=id=>branches.find(b=>b.id===id)?.name||'Без филиала';
 function cfgFor(bid){const b=branches.find(x=>x.id===bid);return b&&b.settings?{...gcfg,...b.settings}:gcfg}
 const sortedScale=c=>[...(c.scale||[])].sort((a,b)=>a.from-b.from);
 function tierOf(p,c){let r=null;for(const s of sortedScale(c))if(p>=s.from)r=s;return r}
+function nextTier(p,c){return sortedScale(c).find(s=>s.from>p)||null}
 function tierIdx(p,c){let i=-1;sortedScale(c).forEach((x,k)=>{if(p>=x.from)i=k});return Math.min(3,Math.max(0,i))}
 function fineOf(p,c){const t=tierOf(p,c);return t?(+t.fine||0)+Math.max(0,p-t.from)*(+t.per_point||0):0}
 const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolean)].map(c=>c.level_window==='days'?(+c.level_days||90):0),0);
 
-/* data */
+/* ---------- данные ---------- */
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
 async function loadStatic(){const[a,b,c,d]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name')]);
   if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT};
   catalog=(b.data||[]).map(v=>({...v,points:+v.points}));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
-  if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
+  const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
   const{data,error}=await sb.from('entries').select('*').gte('date',from).lt('date',r.next).order('date',{ascending:false}).order('created_at',{ascending:false}).limit(5000);if(error)throw error;allEntries=(data||[]).map(e=>({...e,total:+e.total,points:+e.points}))}
-async function loadUsers(){if(!isAdmin())return;const{data}=await sb.from('app_users').select('*').order('created_at');users=data||[]}
-async function loadAll(){try{await loadStatic();await Promise.all([loadEntries(),loadUsers()])}catch(e){status('Не удалось загрузить данные: '+(e.message||''))}
-  status((myName||me.email)+' · '+(isAdmin()?'администратор':'управляющий')+(limited()?' · '+brName(myBranch):''));renderAll()}
+async function loadUsers(){if(!isOwner())return;const{data}=await sb.from('app_users').select('*').order('created_at');users=data||[]}
+async function loadAll(){status('Загрузка…');try{await loadStatic();await Promise.all([loadEntries(),loadUsers()]);status('')}catch(e){status('Не удалось загрузить данные: '+(e.message||''))}renderAll()}
 async function refreshEntries(){try{await loadEntries()}catch{}renderJournal();renderTotals()}
 $('month').addEventListener('change',()=>{if(!$('month').value)return;month=$('month').value;refreshEntries()});
 $('branch').addEventListener('change',()=>{curBranch=$('branch').value;ls.set('branch',curBranch);renderAll()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&myRole)loadAll()});
 setInterval(()=>{if(!document.hidden&&me&&myRole)refreshEntries()},60000);
 
-/* scoped views */
-const inBranch=x=>!curBranch||x.branch_id===curBranch;
+/* ---------- видимые данные ---------- */
+const inBranch=x=>curBranch?x.branch_id===curBranch:(!limited()||myBranches.includes(x.branch_id));
 const visEmps=()=>emps.filter(inBranch);
 const monthEntries=()=>{const r=monthRange();return allEntries.filter(e=>e.date>=r.from&&e.date<r.next&&inBranch(e))};
 const byCode=c=>catalog.find(v=>v.code.toLowerCase()===String(c).trim().toLowerCase());
@@ -347,64 +391,65 @@ const empById=id=>emps.find(e=>e.id===id);
 const norm=s=>s.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
 const findEmp=name=>visEmps().find(e=>norm(e.name)===norm(name));
 function violFromInput(v){const code=v.split('·')[0].trim();return byCode(code)||catalog.find(x=>x.name.toLowerCase()===v.trim().toLowerCase())}
-function branchOptions(sel,{all,none,cur}){sel.replaceChildren(...(all?[h('option',{value:'',text:all})]:[]),...(none?[h('option',{value:'',text:none})]:[]),...branches.map(b=>h('option',{value:b.id,text:b.name})));sel.value=cur??''}
+function branchOptions(sel,{all,none,cur,list}){const L=list||branches;sel.replaceChildren(...(all?[h('option',{value:'',text:all})]:[]),...(none?[h('option',{value:'',text:none})]:[]),...L.map(b=>h('option',{value:b.id,text:b.name})));sel.value=cur??''}
+function renderBranchSelect(){const L=myBrList();const w=$('branchWrap');if(!L.length||(limited()&&L.length===1)){w.classList.add('hide');return}w.classList.remove('hide');branchOptions($('branch'),{all:limited()?'Все мои филиалы':'Все филиалы',cur:curBranch,list:L})}
 
-function renderBranchSelect(){const w=$('branchWrap');if(limited()||!branches.length){w.classList.add('hide');return}w.classList.remove('hide');branchOptions($('branch'),{all:'Все филиалы',cur:curBranch})}
-
-/* journal */
+/* ---------- журнал ---------- */
 function renderEmpSelect(){const s=$('fEmp'),cur=s.value;const list=visEmps().filter(e=>e.active);
   const opt=e=>h('option',{value:e.id,text:e.name+(e.position?' — '+e.position:'')});
-  const groups=!curBranch&&branches.length?[...branches.map(b=>[b.name,list.filter(e=>e.branch_id===b.id)]),['Без филиала',list.filter(e=>!e.branch_id)]].filter(g=>g[1].length):null;
-  s.replaceChildren(h('option',{value:'',text:list.length?'— выберите —':'Сначала добавьте сотрудников'}),...(groups?groups.map(([n,arr])=>h('optgroup',{label:n},arr.map(opt))):list.map(opt)));s.value=cur}
+  const groups=!curBranch&&branches.length?[...myBrList().map(b=>[b.name,list.filter(e=>e.branch_id===b.id)]),['Без филиала',list.filter(e=>!e.branch_id)]].filter(g=>g[1].length):null;
+  s.replaceChildren(h('option',{value:'',text:list.length?'— выберите —':'Сотрудников пока нет'}),...(groups?groups.map(([n,arr])=>h('optgroup',{label:n},arr.map(opt))):list.map(opt)));s.value=cur}
 function renderViolList(){$('violList').replaceChildren(...catalog.map(v=>h('option',{value:v.code+' · '+v.name+' · '+num(v.points)+' б.'})))}
-let prevSeq=0;
-async function updPreview(){const v=violFromInput($('fViol').value),q=Math.max(1,+$('fQty').value||1),emp=empById($('fEmp').value);const seq=++prevSeq;
-  if(!v){$('fPrev').replaceChildren();return}
-  const rp=emp&&$('fDate').value?await repeatInfo(emp,v,$('fDate').value):{no:1,mult:1};if(seq!==prevSeq)return;
-  $('fPrev').replaceChildren(h('span',{},v.name+': ',h('b',{text:num(v.points*q*rp.mult)+' б.'}),rp.no>1?h('span',{class:'warn',text:repTxt(rp.no,rp.mult)}):'',v.severe?h('span',{class:'warn',text:'серьёзное — нужно отдельное взыскание'}):''))}
-['fViol','fQty','fEmp','fDate'].forEach(i=>$(i).addEventListener(i==='fEmp'||i==='fDate'?'change':'input',updPreview));
-$('fBy').addEventListener('change',()=>ls.set('by',$('fBy').value));
 const repCfg=emp=>({...DEF_REPEAT,...(cfgFor(emp.branch_id).repeat||{})});
 function addDays(d,n){const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return iso(x)}
 async function repeatInfo(emp,v,date,extra=0){const rc=repCfg(emp);if(!rc.enabled)return{no:1,mult:1};
   const{count,error}=await sb.from('entries').select('id',{count:'exact',head:true}).eq('emp_id',emp.id).eq('code',v.code).gte('date',addDays(date,-(+rc.days||30)+1)).lte('date',date);
   const no=(error?0:(count||0))+extra+1;const m=rc.mults||[1];return{no,mult:+(m[Math.min(no,m.length)-1])||1}}
-const entryRow=(date,emp,v,qty,by,com,rp={no:1,mult:1})=>({date,emp_id:emp.id,emp_name:emp.name,position:emp.position||'',branch_id:emp.branch_id||null,code:v.code,name:v.name,points:v.points,qty,repeat_no:rp.no,mult:rp.mult,total:Math.round(v.points*qty*rp.mult*10)/10,by_name:by||'',comment:com||''});
 const repTxt=(no,mult)=>no>1?'повтор '+no+'-й ×'+num(mult):'';
+let prevSeq=0;
+async function updPreview(){const v=violFromInput($('fViol').value),q=Math.max(1,+$('fQty').value||1),emp=empById($('fEmp').value);const seq=++prevSeq;
+  if(!v){$('fPrev').replaceChildren();return}
+  const rp=emp&&$('fDate').value?await repeatInfo(emp,v,$('fDate').value):{no:1,mult:1};if(seq!==prevSeq)return;
+  $('fPrev').replaceChildren(v.name+': ',h('b',{text:num(v.points*q*rp.mult)+' б.'}),rp.no>1?h('span',{class:'ctl warn',text:repTxt(rp.no,rp.mult)}):'',v.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'')}
+['fViol','fQty','fEmp','fDate'].forEach(i=>$(i).addEventListener(i==='fEmp'||i==='fDate'?'change':'input',updPreview));
+$('fBy').addEventListener('change',()=>ls.set('by',$('fBy').value));
+const entryRow=(date,emp,v,qty,by,com,rp={no:1,mult:1})=>({date,emp_id:emp.id,emp_name:emp.name,position:emp.position||'',branch_id:emp.branch_id||null,code:v.code,name:v.name,points:v.points,qty,repeat_no:rp.no,mult:rp.mult,total:Math.round(v.points*qty*rp.mult*10)/10,by_name:by||'',comment:com||''});
 $('entryForm').addEventListener('submit',async e=>{e.preventDefault();
   const emp=empById($('fEmp').value),v=violFromInput($('fViol').value),q=Math.max(1,Math.round(+$('fQty').value||1));
   if(!emp)return msg('fMsg','Выберите сотрудника.');if(!v)return msg('fMsg','Нарушение не найдено в справочнике — выберите из списка.');
   const btn=e.submitter;btn.disabled=true;const rp=await repeatInfo(emp,v,$('fDate').value);const row=entryRow($('fDate').value,emp,v,q,$('fBy').value.trim(),$('fCom').value.trim(),rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
-  if(error)return msg('fMsg',errText(error));msg('fMsg','Записано: '+emp.name+' — '+num(row.total)+' б.'+(rp.no>1?' ('+repTxt(rp.no,rp.mult)+')':'')+(v.severe?' Серьёзное нарушение: оформите объяснительную.':''),true);$('fViol').value='';$('fQty').value=1;$('fCom').value='';updPreview();refreshEntries()});
+  if(error)return msg('fMsg',errText(error),'bad');msg('fMsg','Записано: '+emp.name+' — '+num(row.total)+' б.'+(rp.no>1?' ('+repTxt(rp.no,rp.mult)+')':'')+(v.severe?'. Серьёзное нарушение — оформите объяснительную.':''),'ok');$('fViol').value='';$('fQty').value=1;$('fCom').value='';updPreview();refreshEntries()});
 
 let bulkRows=[];
 function parseDate(s){const m=s.trim().match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);if(!m)return null;let y=m[3]?+m[3]:+$('fDate').value.slice(0,4);if(y<100)y+=2000;const d=new Date(y,+m[2]-1,+m[1]);if(d.getMonth()!==+m[2]-1)return null;return y+'-'+pad(m[2])+'-'+pad(m[1])}
 $('bulkCheck').addEventListener('click',()=>{bulkRows=[];const out=[];
   for(const [i,line] of $('bulk').value.split('\n').entries()){if(!line.trim())continue;const parts=line.replace(/^#н\s*/i,'').split('|').map(s=>s.trim());let date=$('fDate').value;const d=parseDate(parts[0]);if(d){date=d;parts.shift()}
     const [code,name,qty,...rest]=parts;const v=code&&byCode(code),emp=name&&findEmp(name);const q=Math.max(1,Math.round(+qty||1));let err='';
-    if(!v)err='код «'+(code||'')+'» не найден';else if(!emp)err='сотрудник «'+(name||'')+'» не найден'+(curBranch?' в этом филиале':'');
+    if(!v)err='код «'+(code||'')+'» не найден';else if(!emp)err='сотрудник «'+(name||'')+'» не найден';
     out.push({i:i+1,err,date,v,emp,q});if(!err)bulkRows.push({date,v,emp,q,com:rest.join(' | ')})}
   const bad=out.filter(r=>r.err).length;
-  $('bulkOut').replaceChildren(h('p',{class:'note',text:'Готово к записи: '+bulkRows.length+(bad?', с ошибками: '+bad:'')}),
-    h('table',{class:'stack'},h('thead',{},h('tr',{},['Строка','Дата','Сотрудник','Нарушение','Баллы'].map((t,i)=>h('th',{class:i===4?'n':null,text:t})))),
-      h('tbody',{},out.map(r=>h('tr',{class:r.err?'lv3':''},h('td',{text:String(r.i)}),h('td',{text:dm(r.date)}),h('td',{text:r.emp?r.emp.name:''}),h('td',{text:r.err?'Ошибка: '+r.err:r.v.code+' '+r.v.name+(r.q>1?' × '+r.q:'')}),h('td',{class:'n',text:r.err?'':num(r.v.points*r.q)}))))));
+  $('bulkOut').replaceChildren(h('p',{class:'sub',style:'margin:12px 0 8px',text:'Готово к записи: '+bulkRows.length+(bad?', с ошибками: '+bad:'')}),
+    tbl(['Строка','Дата','Сотрудник','Нарушение','Баллы'],out.map(r=>h('tr',{class:r.err?'lv3':''},h('td',{text:String(r.i)}),h('td',{text:dm(r.date)}),h('td',{text:r.emp?r.emp.name:''}),h('td',{text:r.err?'Ошибка: '+r.err:r.v.code+' '+r.v.name+(r.q>1?' × '+r.q:'')}),h('td',{class:'n',text:r.err?'':num(r.v.points*r.q)}))),[4]));
   $('bulkSave').classList.toggle('hide',!bulkRows.length)});
 $('bulkSave').addEventListener('click',async e=>{if(!bulkRows.length)return;e.target.disabled=true;
   const rows=[];for(const [i,r] of bulkRows.entries()){const rc=repCfg(r.emp);const extra=bulkRows.slice(0,i).filter(o=>o.emp.id===r.emp.id&&o.v.code===r.v.code&&o.date<=r.date&&o.date>=addDays(r.date,-(+rc.days||30)+1)).length;rows.push(entryRow(r.date,r.emp,r.v,r.q,$('fBy').value.trim(),r.com,await repeatInfo(r.emp,r.v,r.date,extra)))}
   const{error}=await sb.from('entries').insert(rows);e.target.disabled=false;
-  if(error){$('bulkOut').append(h('div',{class:'msg',text:errText(error)}));return}
-  const n=bulkRows.length;$('bulk').value='';bulkRows=[];$('bulkOut').replaceChildren(h('div',{class:'msg ok',text:'Записано строк: '+n}));$('bulkSave').classList.add('hide');refreshEntries()});
+  if(error){$('bulkOut').append(h('div',{class:'banner bad',text:errText(error)}));return}
+  const n=bulkRows.length;$('bulk').value='';bulkRows=[];$('bulkOut').replaceChildren(h('div',{class:'banner ok',text:'Записано строк: '+n}));$('bulkSave').classList.add('hide');refreshEntries()});
 
-function delBtn(onSure,label='Удалить'){const b=h('button',{class:'x',type:'button',text:label});let t;b.addEventListener('click',()=>{if(b.classList.contains('sure')){clearTimeout(t);onSure(b)}else{b.classList.add('sure');b.textContent='Точно?';t=setTimeout(()=>{b.classList.remove('sure');b.textContent=label},3000)}});return b}
-function renderJournal(){const ents=monthEntries();const q=$('jSearch').value.trim().toLowerCase();const list=ents.filter(e=>!q||(e.emp_name+' '+e.name+' '+e.code).toLowerCase().includes(q));
+function delBtn(onSure,label='Удалить'){const b=h('button',{class:'mini',type:'button',text:label});let t;b.addEventListener('click',()=>{if(b.classList.contains('armed')){clearTimeout(t);onSure(b)}else{b.classList.add('armed');b.textContent='Точно?';t=setTimeout(()=>{b.classList.remove('armed');b.textContent=label},3000)}});return b}
+function renderJournal(){$('entryForm').classList.toggle('hide',!canWrite());$('bulkCard').classList.toggle('hide',!canWrite());
+  const ents=monthEntries();const q=$('jSearch').value.trim().toLowerCase();const list=ents.filter(e=>!q||(e.emp_name+' '+e.name+' '+e.code).toLowerCase().includes(q));
   $('jTitle').textContent='Записи за '+monthName(month)+(curBranch?' · '+brName(curBranch):'')+' — '+ents.length;
-  if(!list.length){$('jList').replaceChildren(h('p',{class:'note',text:ents.length?'Ничего не найдено.':'За этот месяц записей нет.'}));return}
-  $('jList').replaceChildren(h('table',{class:'stack'},h('thead',{},h('tr',{},['Дата','Сотрудник','Нарушение','Кол-во','Баллы','Кто','Комментарий',''].map((t,i)=>h('th',{class:i===3||i===4?'n':null,text:t})))),
-    h('tbody',{},list.map(e=>h('tr',{},h('td',{text:dm(e.date)}),h('td',{},e.emp_name,!curBranch&&branches.length?h('span',{class:'sub',text:brName(e.branch_id)}):''),h('td',{},e.code+' '+e.name+' ',e.repeat_no>1?h('span',{class:'warn',text:repTxt(e.repeat_no,+e.mult)}):'',byCode(e.code)?.severe?h('span',{class:'warn',text:'серьёзное'}):'',e.source==='telegram'?h('span',{class:'tg',text:' Telegram'}):''),h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:num(e.total)}),h('td',{text:e.by_name||''}),h('td',{text:e.comment||''}),
-      h('td',{},(isAdmin()||e.created_by===me.id)?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}):''))))))}
+  if(!list.length){$('jList').replaceChildren(h('p',{class:'muted',text:ents.length?'Ничего не найдено.':'За этот месяц записей нет.'}));return}
+  const showBr=!curBranch&&branches.length>1;
+  $('jList').replaceChildren(tbl(['Дата','Сотрудник','Нарушение','Кол-во','Баллы','Кто','Комментарий',''],list.map(e=>h('tr',{},h('td',{text:dm(e.date)}),h('td',{},e.emp_name,showBr?h('span',{class:'sm',text:brName(e.branch_id)}):''),
+    h('td',{},h('span',{class:'mono',text:e.code}),' '+e.name,e.repeat_no>1?h('span',{class:'ctl warn',text:repTxt(e.repeat_no,+e.mult)}):'',byCode(e.code)?.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'',e.source==='telegram'?h('span',{class:'ctl own',text:'Telegram'}):''),
+    h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:num(e.total)}),h('td',{text:e.by_name||''}),h('td',{text:e.comment||''}),
+    h('td',{},(isEditor()||(canWrite()&&e.created_by===me.id))?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}):''))),[3,4]))}
 $('jSearch').addEventListener('input',renderJournal);
 
-/* totals */
+/* ---------- итоги ---------- */
 let totalsRows=[];
 function renderTotals(){const r=monthRange();const ents=monthEntries();const map=new Map();
   for(const e of ents){const x=map.get(e.emp_id)||{id:e.emp_id,name:e.emp_name,position:e.position,branch_id:e.branch_id,n:0,p:0,sev:0,items:[]};x.n++;x.p+=e.total;if(byCode(e.code)?.severe)x.sev++;x.items.push(e);map.set(e.emp_id,x)}
@@ -412,71 +457,71 @@ function renderTotals(){const r=monthRange();const ents=monthEntries();const map
   const anyDays=[...map.values()].some(x=>cfgFor(empById(x.id)?.branch_id??x.branch_id).level_window==='days');
   const rows=[...map.values()].map(x=>{const emp=empById(x.id);const bid=emp?emp.branch_id:x.branch_id;const c=cfgFor(bid);
     let lp=x.p,winLabel='';if(c.level_window==='days'){const s=new Date(winEnd+'T00:00:00');s.setDate(s.getDate()-(+c.level_days||90)+1);const from=iso(s);lp=allEntries.filter(e=>e.emp_id===x.id&&e.date>=from&&e.date<=winEnd).reduce((a,e)=>a+e.total,0);winLabel=c.level_days+' дн.'}
-    const sal=emp?emp.salary:0;const fine=fineOf(x.p,c);const cap=sal&&c.cap_pct<100?sal*c.cap_pct/100:null;
-    return{...x,name:emp?emp.name:x.name,position:emp?emp.position:x.position,branch_id:bid,c,lp,winLabel,sal,fine,cap,hold:cap==null?fine:Math.min(fine,cap),lv:tierOf(lp,c),lvi:tierIdx(lp,c)}}).sort((a,b)=>b.fine-a.fine||b.p-a.p);
+    const sal=emp?emp.salary:0;const fine=fineOf(x.p,c);const cap=sal&&c.cap_pct<100?sal*c.cap_pct/100:null;const nt=nextTier(x.p,c);const ct=tierOf(x.p,c);
+    return{...x,name:emp?emp.name:x.name,position:emp?emp.position:x.position,branch_id:bid,c,lp,winLabel,sal,fine,cap,hold:cap==null?fine:Math.min(fine,cap),lv:tierOf(lp,c),lvi:tierIdx(lp,c),nt,ct}}).sort((a,b)=>b.fine-a.fine||b.p-a.p);
   totalsRows=rows;const totP=rows.reduce((s,x)=>s+x.p,0),totF=rows.reduce((s,x)=>s+x.hold,0),totSev=rows.reduce((s,x)=>s+x.sev,0);
   $('tTitle').textContent='Итоги за '+monthName(month)+(curBranch?' · '+brName(curBranch):'');
-  $('tKpi').replaceChildren(h('div',{},'Нарушений',h('b',{text:String(ents.length)})),h('div',{},'Баллов',h('b',{text:num(totP)})),h('div',{class:'money'},'К удержанию всего',h('b',{text:money(totF)})),h('div',{},'Серьёзных',h('b',{text:String(totSev)})));
-  if(!rows.length){$('tTable').replaceChildren(h('p',{class:'note',text:'За этот месяц нарушений нет.'}));$('tNote').textContent='';return}
-  const showBr=!curBranch&&branches.length>0;
-  const head=['Сотрудник',...(showBr?['Филиал']:[]),'Нарушений','Баллы за месяц',...(anyDays?['Баллы в окне']:[]),'Штраф по порогу','Лимит','К удержанию','Мера'];
-  const numCols=new Set(head.map((t,i)=>/Нарушений|Баллы|Штраф|Лимит|удержанию/.test(t)?i:-1));
-  $('tTable').replaceChildren(h('table',{class:'stack'},h('thead',{},h('tr',{},head.map((t,i)=>h('th',{class:numCols.has(i)?'n':null,text:t})))),
-    h('tbody',{},rows.map(x=>h('tr',{class:'lv'+x.lvi},h('td',{},h('details',{},h('summary',{},x.name,x.sev?h('span',{class:'warn',text:'серьёзных: '+x.sev}):''),h('div',{class:'note'},[...x.items].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>h('div',{text:dm(e.date)+' · '+e.code+' '+e.name+(e.qty>1?' × '+e.qty:'')+(e.repeat_no>1?' ('+repTxt(e.repeat_no,+e.mult)+')':'')+' — '+num(e.total)+' б.'})))),h('span',{class:'sub',text:x.position||''})),
-      ...(showBr?[h('td',{text:brName(x.branch_id)})]:[]),h('td',{class:'n',text:String(x.n)}),h('td',{class:'n',text:num(x.p)}),...(anyDays?[h('td',{class:'n',text:x.winLabel?num(x.lp)+' / '+x.winLabel:'—'})]:[]),
-      h('td',{class:'n',text:money(x.fine)}),h('td',{class:'n',text:x.cap==null?(x.c.cap_pct>=100?'без лимита':'нет зарплаты'):money(x.cap)}),h('td',{class:'n'},h('b',{text:money(x.hold)})),h('td',{},x.lv?h('span',{class:'pill',text:x.lv.label+(x.lv.action?' — '+x.lv.action:'')}):''))),
-      h('tr',{class:'sum'},h('td',{text:'Итого'}),...(showBr?[h('td')]:[]),h('td',{class:'n',text:String(ents.length)}),h('td',{class:'n',text:num(totP)}),...(anyDays?[h('td')]:[]),h('td',{class:'n',text:money(rows.reduce((s,x)=>s+x.fine,0))}),h('td'),h('td',{class:'n',text:money(totF)}),h('td')))));
+  $('tKpi').replaceChildren(h('div',{class:'kpi bad'},h('span',{text:'К удержанию всего'}),h('b',{text:money(totF)})),h('div',{class:'kpi'},h('span',{text:'Баллов за месяц'}),h('b',{text:num(totP)})),h('div',{class:'kpi'},h('span',{text:'Нарушений'}),h('b',{text:String(ents.length)})),h('div',{class:'kpi'},h('span',{text:'Серьёзных'}),h('b',{text:String(totSev)})));
+  if(!rows.length){$('tTable').replaceChildren(h('p',{class:'muted',text:'За этот месяц нарушений нет.'}));$('tNote').textContent='';return}
+  const showBr=!curBranch&&branches.length>1;
+  const head=['Сотрудник',...(showBr?['Филиал']:[]),'Баллы',...(anyDays?['В окне']:[]),'До следующего порога','Штраф по порогу','Лимит','К удержанию','Мера'];
+  const nIdx=head.map((t,i)=>/^(Баллы|В окне|Штраф|Лимит|К удержанию)/.test(t)?i:-1).filter(i=>i>=0);
+  const prog=x=>{if(!x.nt)return h('span',{class:'muted',text:x.ct?'максимальный порог':'—'});const base=x.ct?x.ct.from:0;const pct=Math.max(0,Math.min(100,(x.p-base)/(x.nt.from-base)*100));return h('div',{class:'prog'},h('span',{text:'ещё '+num(x.nt.from-x.p)+' б. → '+money(fineOf(x.nt.from,x.c))}),h('div',{class:'kb'},h('u',{style:'width:'+pct.toFixed(0)+'%'})))};
+  $('tTable').replaceChildren(tbl(head,[...rows.map(x=>h('tr',{class:'lv'+x.lvi},
+      h('td',{},h('details',{},h('summary',{},h('b',{text:x.name}),x.sev?h('span',{class:'ctl bad',text:'серьёзных: '+x.sev}):''),h('div',{class:'sm',style:'margin-top:4px'},[...x.items].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>h('div',{text:dm(e.date)+' · '+e.code+' '+e.name+(e.qty>1?' × '+e.qty:'')+(e.repeat_no>1?' ('+repTxt(e.repeat_no,+e.mult)+')':'')+' — '+num(e.total)+' б.'})))),h('span',{class:'sm',text:x.position||''})),
+      ...(showBr?[h('td',{text:brName(x.branch_id)})]:[]),h('td',{class:'n',text:num(x.p)}),...(anyDays?[h('td',{class:'n',text:x.winLabel?num(x.lp)+' / '+x.winLabel:'—'})]:[]),h('td',{},prog(x)),
+      h('td',{class:'n',text:money(x.fine)}),h('td',{class:'n',text:x.cap==null?(x.c.cap_pct>=100?'без лимита':'нет зарплаты'):money(x.cap)}),h('td',{class:'n'},h('b',{text:money(x.hold)})),h('td',{},x.lv?h('span',{class:'pill l'+x.lvi,text:x.lv.label+(x.lv.action?' — '+x.lv.action:'')}):''))),
+    h('tr',{class:'tot'},h('td',{text:'Итого'}),...(showBr?[h('td')]:[]),h('td',{class:'n',text:num(totP)}),...(anyDays?[h('td')]:[]),h('td'),h('td',{class:'n',text:money(rows.reduce((s,x)=>s+x.fine,0))}),h('td'),h('td',{class:'n',text:money(totF)}),h('td'))],nIdx));
   const noSal=rows.filter(x=>!x.sal&&x.c.cap_pct<100).length;
-  $('tNote').textContent=(noSal?'У '+noSal+' сотр. не указана зарплата — лимит не проверен. ':'')+'К удержанию = меньшее из штрафа по порогу и лимита от зарплаты. Отметка «серьёзных» — за каждое такое нарушение нужна объяснительная и отдельный приказ.'}
+  $('tNote').textContent=(noSal?'У '+noSal+' сотр. не указана зарплата — лимит не проверен. ':'')+'К удержанию — меньшее из штрафа по порогу и лимита от зарплаты. За каждое серьёзное нарушение нужна объяснительная и отдельный приказ.'}
 $('tCopy').addEventListener('click',async()=>{const lines=[['Сотрудник','Филиал','Должность','Нарушений','Баллы за месяц','Баллы в окне','Штраф по порогу','Лимит','К удержанию','Мера','Серьёзных'].join('\t'),...totalsRows.map(x=>[x.name,brName(x.branch_id),x.position||'',x.n,x.p,x.lp,Math.round(x.fine),x.cap==null?'':Math.round(x.cap),Math.round(x.hold),x.lv?x.lv.label:'',x.sev].join('\t'))];
   try{await navigator.clipboard.writeText(lines.join('\n'));$('tCopyMsg').textContent='Скопировано — вставьте в Excel (Ctrl+V).'}catch{$('tCopyMsg').textContent='Браузер не дал скопировать.'}});
 
-/* staff */
-function renderStaff(){branchOptions($('eBranch'),{none:'Без филиала',cur:limited()?myBranch:curBranch});$('eBranch').disabled=limited();
-  const list=visEmps();if(!list.length){$('eList').replaceChildren(h('p',{class:'note',text:'Сотрудников пока нет — добавьте первого выше.'}));return}
-  const save=async(e,k,v,el,old)=>{const{error}=await sb.from('employees').update({[k]:v}).eq('id',e.id);if(error){el.value=old??'';el.title=errText(error);el.style.borderColor='var(--acc)';return false}e[k]=v;renderEmpSelect();return true};
-  const field=(e,k,type)=>{const i=h('input',{type,value:e[k]??'','aria-label':k});i.addEventListener('change',()=>{const v=type==='number'?(+i.value||0):i.value.trim().replace(/\s+/g,' ');if(v!==e[k])save(e,k,v,i,e[k])});return i};
-  const brSel=e=>{const s=h('select',{'aria-label':'Филиал',disabled:limited()});branchOptions(s,{none:'Без филиала',cur:e.branch_id||''});s.addEventListener('change',async()=>{if(await save(e,'branch_id',s.value||null,s,e.branch_id||''))renderStaff()});return s};
-  $('eList').replaceChildren(h('table',{class:'stack'},h('thead',{},h('tr',{},['ФИО','Должность','Филиал','Зарплата, сум','Статус'].map(t=>h('th',{text:t})))),
-    h('tbody',{},[...list].sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru')).map(e=>h('tr',{},h('td',{},field(e,'name','text')),h('td',{},field(e,'position','text')),h('td',{},brSel(e)),h('td',{},field(e,'salary','number')),
-      h('td',{},h('button',{class:'x',type:'button',text:e.active?'Уволен':'Вернуть',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('employees').update({active:!e.active}).eq('id',e.id);if(!error){e.active=!e.active;renderStaff();renderEmpSelect()}else ev.target.disabled=false}})))))))}
+/* ---------- сотрудники ---------- */
+function renderStaff(){const ed=isEditor();$('empForm').classList.toggle('hide',!ed);
+  branchOptions($('eBranch'),{none:limited()?null:'Без филиала',cur:curBranch||(limited()?myBranches[0]:''),list:myBrList()});
+  const list=visEmps();if(!list.length){$('eList').replaceChildren(h('p',{class:'muted',text:'Сотрудников пока нет.'}));return}
+  const save=async(e,k,v,el,old)=>{const{error}=await sb.from('employees').update({[k]:v}).eq('id',e.id);if(error){el.value=old??'';el.title=errText(error);el.style.borderColor='var(--bad)';return false}e[k]=v;renderEmpSelect();return true};
+  const field=(e,k,type)=>{if(!ed)return document.createTextNode(k==='salary'?(e.salary?money(e.salary):'—'):(e[k]||''));const i=h('input',{type,value:e[k]??'','aria-label':k});i.addEventListener('change',()=>{const v=type==='number'?(+i.value||0):i.value.trim().replace(/\s+/g,' ');if(v!==e[k])save(e,k,v,i,e[k])});return i};
+  const brSel=e=>{if(!ed)return document.createTextNode(brName(e.branch_id));const s=h('select',{'aria-label':'Филиал'});branchOptions(s,{none:limited()?null:'Без филиала',cur:e.branch_id||'',list:myBrList()});s.addEventListener('change',async()=>{if(await save(e,'branch_id',s.value||null,s,e.branch_id||''))renderStaff()});return s};
+  $('eList').replaceChildren(tbl(['ФИО','Должность','Филиал','Зарплата, сум','Статус'],[...list].sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru')).map(e=>h('tr',{},h('td',{},field(e,'name','text')),h('td',{},field(e,'position','text')),h('td',{},brSel(e)),h('td',{},field(e,'salary','number')),
+    h('td',{},ed?h('button',{class:'mini',type:'button',text:e.active?'Уволен':'Вернуть',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('employees').update({active:!e.active}).eq('id',e.id);if(!error){e.active=!e.active;renderStaff();renderEmpSelect()}else ev.target.disabled=false}}):h('span',{class:'pill',text:e.active?'работает':'уволен'}))))))}
 $('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('eName').value.trim().replace(/\s+/g,' ');if(!name)return;if(emps.some(x=>norm(x.name)===norm(name)))return msg('eMsg','Такой сотрудник уже есть.');
-  const branch_id=(limited()?myBranch:$('eBranch').value)||null;
-  const{data,error}=await sb.from('employees').insert({name,position:$('ePos').value.trim(),salary:+$('eSal').value||0,branch_id}).select().single();if(error)return msg('eMsg',errText(error));
-  emps.push({...data,salary:+data.salary});msg('eMsg','Добавлен: '+name,true);$('eName').value='';$('ePos').value='';$('eSal').value='';renderStaff();renderEmpSelect()});
+  const branch_id=$('eBranch').value||null;
+  const{data,error}=await sb.from('employees').insert({name,position:$('ePos').value.trim(),salary:+$('eSal').value||0,branch_id}).select().single();if(error)return msg('eMsg',errText(error),'bad');
+  emps.push({...data,salary:+data.salary});msg('eMsg','Добавлен: '+name,'ok');$('eName').value='';$('ePos').value='';$('eSal').value='';renderStaff();renderEmpSelect()});
 
-/* catalog */
-function renderCatalog(){const secs=[...new Set(catalog.map(v=>v.section))];const sel=$('cSec'),cur=sel.value;sel.replaceChildren(h('option',{value:'',text:'Все разделы'}),h('option',{value:'__sev',text:'Только серьёзные'}),...secs.map(s=>h('option',{value:s,text:s})));sel.value=cur;$('secList').replaceChildren(...secs.map(s=>h('option',{value:s})));
-  $('cAdd').classList.toggle('hide',!isAdmin());
-  $('cNote').textContent=(isAdmin()?'Баллы и отметку «серьёзное» можно менять прямо в таблице. Уже сделанные записи не пересчитываются. ':'Менять справочник может только администратор. ')+'«Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
+/* ---------- справочник ---------- */
+function renderCatalog(){const ed=isEditor();const secs=[...new Set(catalog.map(v=>v.section))];const sel=$('cSec'),cur=sel.value;sel.replaceChildren(h('option',{value:'',text:'Все разделы'}),h('option',{value:'__sev',text:'Только серьёзные'}),...secs.map(s=>h('option',{value:s,text:s})));sel.value=cur;$('secList').replaceChildren(...secs.map(s=>h('option',{value:s})));
+  $('cAdd').classList.toggle('hide',!ed);
+  $('cNote').textContent=(ed?'Баллы и отметку «серьёзное» можно менять прямо в таблице; уже сделанные записи не пересчитываются. ':'')+'«Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
   const q=$('cSearch').value.trim().toLowerCase(),s=sel.value;const list=catalog.filter(v=>(!s||(s==='__sev'?v.severe:v.section===s))&&(!q||(v.code+' '+v.name).toLowerCase().includes(q)));
-  const upd=async(v,patch,el,revert)=>{const{error}=await sb.from('violations').update(patch).eq('code',v.code);if(error){revert();$('cNote').textContent=errText(error)}else{Object.assign(v,patch);renderViolList()}};
-  $('cList').replaceChildren(h('table',{class:'stack'},h('thead',{},h('tr',{},['Код','Нарушение','Раздел','Баллы','Серьёзное',''].map((t,i)=>h('th',{class:i===3?'n':null,text:t})))),
-    h('tbody',{},list.map(v=>{let pts,sev;if(isAdmin()){pts=h('input',{type:'number',min:'0',step:'0.5',value:v.points,style:'width:90px','aria-label':'Баллы'});pts.addEventListener('change',()=>{const p=+pts.value;if(!(p>=0)||p===v.points){pts.value=v.points;return}upd(v,{points:p},pts,()=>pts.value=v.points)});
-        sev=h('input',{type:'checkbox','aria-label':'Серьёзное',style:'width:20px;min-height:20px;height:20px'});sev.checked=v.severe;sev.addEventListener('change',()=>upd(v,{severe:sev.checked},sev,()=>sev.checked=v.severe))}
-      else{pts=document.createTextNode(num(v.points));sev=document.createTextNode(v.severe?'да':'')}
-      return h('tr',{},h('td',{text:v.code}),h('td',{text:v.name}),h('td',{text:v.section}),h('td',{class:'n'},pts),h('td',{},sev),h('td',{},isAdmin()?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))}))))}
+  const upd=async(v,patch,revert)=>{const{error}=await sb.from('violations').update(patch).eq('code',v.code);if(error){revert();$('cNote').textContent=errText(error)}else{Object.assign(v,patch);renderViolList()}};
+  $('cList').replaceChildren(tbl(['Код','Нарушение','Раздел','Баллы','Серьёзное',''],list.map(v=>{let pts,sev;
+      if(ed){pts=h('input',{type:'number',min:'0',step:'0.5',value:v.points,style:'width:84px','aria-label':'Баллы'});pts.addEventListener('change',()=>{const p=+pts.value;if(!(p>=0)||p===v.points){pts.value=v.points;return}upd(v,{points:p},()=>pts.value=v.points)});
+        sev=h('input',{type:'checkbox','aria-label':'Серьёзное',style:'width:auto'});sev.checked=v.severe;sev.addEventListener('change',()=>upd(v,{severe:sev.checked},()=>sev.checked=v.severe))}
+      else{pts=document.createTextNode(num(v.points));sev=v.severe?h('span',{class:'ctl bad',text:'да'}):document.createTextNode('')}
+      return h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))}),[3]))}
 ['cSearch','cSec'].forEach(i=>$(i).addEventListener('input',renderCatalog));
 $('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=$('caCode').value.trim();if(byCode(code))return msg('caMsg','Такой код уже есть.');
   const item={code,name:$('caName').value.trim(),section:$('caSec').value.trim(),points:+$('caPts').value||0,severe:$('caSev').checked,sort:(catalog.reduce((m,v)=>Math.max(m,v.sort||0),0)+1)};
-  const{error}=await sb.from('violations').insert(item);if(error)return msg('caMsg',errText(error));catalog.push(item);msg('caMsg','Добавлено: '+code,true);$('cAdd').reset();renderViolList();renderCatalog()});
+  const{error}=await sb.from('violations').insert(item);if(error)return msg('caMsg',errText(error),'bad');catalog.push(item);msg('caMsg','Добавлено: '+code,'ok');$('cAdd').reset();renderViolList();renderCatalog()});
 
-/* settings */
+/* ---------- настройки ---------- */
 let sDraft=null,sDirty=false;
-function renderSettings(){const tSel=$('sTarget'),cur=tSel.value;tSel.replaceChildren(h('option',{value:'',text:'Общие (для всех филиалов)'}),...branches.map(b=>h('option',{value:b.id,text:'Филиал: '+b.name})));tSel.value=branches.some(b=>b.id===cur)?cur:'';if(!sDirty)loadDraft()}
+function renderSettings(){const tSel=$('sTarget'),cur=tSel.value;tSel.replaceChildren(h('option',{value:'',text:'Общие (для всех филиалов)'}),...branches.map(b=>h('option',{value:b.id,text:'Филиал: '+b.name})));tSel.value=branches.some(b=>b.id===cur)?cur:'';if(!sDirty)loadDraft();$('brCard').classList.toggle('hide',!isEditor())}
 function loadDraft(){const bid=$('sTarget').value;const b=branches.find(x=>x.id===bid);$('sOwnWrap').classList.toggle('hide',!bid);
-  if(bid){$('sOwn').checked=!!b?.settings;$('sTargetNote').textContent=b?.settings?'У филиала свои пороги — общие на него не действуют.':'Сейчас филиал работает по общим настройкам. Отметьте галочку, чтобы задать свои.'}else $('sTargetNote').textContent=branches.length?'Действуют для всех филиалов, у которых нет своих настроек.':'';
+  if(bid){$('sOwn').checked=!!b?.settings;$('sTargetNote').textContent=b?.settings?'У филиала свои пороги — общие на него не действуют.':'Филиал работает по общим настройкам. Отметьте галочку, чтобы задать свои.'}else $('sTargetNote').textContent=branches.length?'Действуют для всех филиалов, у которых нет своих настроек.':'';
   const src=bid&&b?.settings?{...gcfg,...b.settings}:gcfg;sDraft=JSON.parse(JSON.stringify({cap_pct:src.cap_pct,level_window:src.level_window,level_days:src.level_days,repeat:{...DEF_REPEAT,...(src.repeat||{})},scale:sortedScale(src)}));sDirty=false;drawDraft()}
-function draftEditable(){return isAdmin()&&(!$('sTarget').value||$('sOwn').checked)}
+function draftEditable(){return isEditor()&&(!$('sTarget').value||$('sOwn').checked)}
 function drawDraft(){const ed=draftEditable();$('sCap').value=String(sDraft.cap_pct);$('sWin').value=sDraft.level_window;$('sDays').value=sDraft.level_days;$('sDaysWrap').classList.toggle('hide',sDraft.level_window!=='days');
-  ['sCap','sWin','sDays','sAddRow','rOn','rDays','rM2','rM3'].forEach(i=>$(i).disabled=!ed);const rp=sDraft.repeat;$('rOn').checked=!!rp.enabled;$('rDays').value=rp.days;$('rM2').value=rp.mults[1]??1.5;$('rM3').value=rp.mults[2]??rp.mults[1]??2;$('sSave').disabled=!isAdmin();
-  const inp=(i,k,type,w)=>{const el=h('input',{type,value:sDraft.scale[i][k]??'',disabled:!ed,style:w?'width:'+w:null,'aria-label':k});el.addEventListener('input',()=>{sDirty=true;sDraft.scale[i][k]=type==='number'?(el.value===''?'':+el.value):el.value;calc()});return el};
-  $('sScale').replaceChildren(h('table',{class:'stack'},h('thead',{},h('tr',{},['От баллов','Уровень','Мера','Штраф, сум','+ за балл сверх порога',''].map(t=>h('th',{text:t})))),
-    h('tbody',{},sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px')),
-      h('td',{},ed?h('button',{class:'x',type:'button',text:'Убрать',onclick:()=>{sDirty=true;sDraft.scale.splice(i,1);drawDraft()}}):''))))));
-  if(!isAdmin())msg('sMsg','Менять настройки может только администратор.');calc()}
+  ['sCap','sWin','sDays','sAddRow','rOn','rDays','rM2','rM3'].forEach(i=>$(i).disabled=!ed);$('sOwn').disabled=!isEditor();const rp=sDraft.repeat;$('rOn').checked=!!rp.enabled;$('rDays').value=rp.days;$('rM2').value=rp.mults[1]??1.5;$('rM3').value=rp.mults[2]??rp.mults[1]??2;$('sSave').classList.toggle('hide',!isEditor());
+  const inp=(i,k,type,w)=>{const el=h('input',{type,value:sDraft.scale[i][k]??'',disabled:!ed,style:w?'width:'+w:null,'aria-label':k,step:type==='number'?(k==='from'?'0.5':'1000'):null});el.addEventListener('input',()=>{sDirty=true;sDraft.scale[i][k]=type==='number'?(el.value===''?'':+el.value):el.value;calc()});return el};
+  $('sScale').replaceChildren(tbl(['От баллов','Уровень','Мера','Штраф, сум','+ за балл сверх порога',''],sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px')),
+    h('td',{},ed?h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{sDirty=true;sDraft.scale.splice(i,1);drawDraft()}}):'')))));
+  msg('sMsg',isEditor()?'':'Менять настройки может владелец или пользователь с полным доступом.');calc()}
 function calc(){const p=+$('sCalc').value||0;const c={scale:sDraft.scale.filter(s=>s.from!==''&&s.label).map(s=>({...s,from:+s.from}))};const t=tierOf(p,c);
-  $('sCalcRes').replaceChildren(t?h('span',{},'Уровень: '+t.label+(t.action?' — '+t.action:'')+'. Штраф: ',h('b',{text:money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sub',text:'(не больше '+sDraft.cap_pct+'% зарплаты)'}):''):h('span',{text:'Ни один порог не подходит — штраф 0.'}))}
+  $('sCalcRes').replaceChildren(t?h('div',{},h('span',{class:'sm',text:'Уровень: '+t.label+(t.action?' — '+t.action:'')}),h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):h('span',{class:'muted',text:'Ни один порог не подходит — штраф 0.'}))}
 $('sCalc').addEventListener('input',calc);
 $('sTarget').addEventListener('change',()=>{msg('sMsg','');loadDraft()});
 $('sOwn').addEventListener('change',()=>{sDirty=true;if($('sOwn').checked){$('sTargetNote').textContent='Задайте пороги филиала и нажмите «Сохранить».'}else{$('sTargetNote').textContent='После сохранения филиал перейдёт на общие настройки.';const g=gcfg;sDraft=JSON.parse(JSON.stringify({cap_pct:g.cap_pct,level_window:g.level_window,level_days:g.level_days,repeat:{...DEF_REPEAT,...(g.repeat||{})},scale:sortedScale(g)}))}drawDraft()});
@@ -485,45 +530,53 @@ $('sDays').addEventListener('input',()=>{sDirty=true;sDraft.level_days=+$('sDays
 ['rOn','rDays','rM2','rM3'].forEach(i=>$(i).addEventListener('input',()=>{sDirty=true;sDraft.repeat={enabled:$('rOn').checked,days:+$('rDays').value||30,mults:[1,+$('rM2').value||1,+$('rM3').value||1]}}));
 $('sCap').addEventListener('change',()=>{sDirty=true;sDraft.cap_pct=+$('sCap').value;calc()});
 $('sAddRow').addEventListener('click',()=>{sDirty=true;const last=sDraft.scale[sDraft.scale.length-1];sDraft.scale.push({from:last?(+last.from||0)+20:0,label:'',action:'',fine:0,per_point:0});drawDraft()});
-$('sForm').addEventListener('submit',async e=>{e.preventDefault();if(!isAdmin())return;const bid=$('sTarget').value;
+$('sForm').addEventListener('submit',async e=>{e.preventDefault();if(!isEditor())return;const bid=$('sTarget').value;
   const scale=sDraft.scale.filter(s=>s.label&&s.from!=='').map(s=>({from:+s.from,label:String(s.label).trim(),action:String(s.action||'').trim(),fine:+s.fine||0,per_point:+s.per_point||0})).sort((a,b)=>a.from-b.from);
-  if(new Set(scale.map(s=>s.from)).size!==scale.length)return msg('sMsg','Два порога начинаются с одного числа баллов — исправьте.');
+  if(new Set(scale.map(s=>s.from)).size!==scale.length)return msg('sMsg','Два порога начинаются с одного числа баллов — исправьте.','bad');
   const data={cap_pct:+$('sCap').value,level_window:$('sWin').value,level_days:Math.min(730,Math.max(7,+$('sDays').value||90)),repeat:{enabled:$('rOn').checked,days:Math.min(365,Math.max(1,+$('rDays').value||30)),mults:[1,Math.max(1,+$('rM2').value||1),Math.max(1,+$('rM3').value||1)]},scale};
   let error;if(!bid)({error}=await sb.from('settings').update(data).eq('id',1));else({error}=await sb.from('branches').update({settings:$('sOwn').checked?data:null}).eq('id',bid));
-  if(error)return msg('sMsg',errText(error));await loadStatic();await loadEntries();renderAll();$('sTarget').value=bid;loadDraft();msg('sMsg','Сохранено.',true)});
+  if(error)return msg('sMsg',errText(error),'bad');await loadStatic();await loadEntries();sDirty=false;renderAll();$('sTarget').value=bid;loadDraft();msg('sMsg','Сохранено.','ok')});
 
-/* branches */
-function renderBranches(){if(!isAdmin())return;if(!branches.length){$('brList').replaceChildren(h('p',{class:'note',text:'Филиалов пока нет. Без филиалов всё работает как один магазин.'}));return}
-  $('brList').replaceChildren(h('table',{class:'stack'},h('thead',{},h('tr',{},['Название','Сотрудников','Настройки',''].map(t=>h('th',{text:t})))),
-    h('tbody',{},branches.map(b=>{const inp=h('input',{value:b.name,'aria-label':'Название'});inp.addEventListener('change',async()=>{const v=inp.value.trim();if(!v||v===b.name){inp.value=b.name;return}const{error}=await sb.from('branches').update({name:v}).eq('id',b.id);if(error){inp.value=b.name;msg('brMsg',errText(error))}else{b.name=v;renderAll()}});
-      return h('tr',{},h('td',{},inp),h('td',{text:String(emps.filter(e=>e.branch_id===b.id).length)}),h('td',{text:b.settings?'свои':'общие'}),h('td',{},delBtn(async()=>{const{error}=await sb.from('branches').delete().eq('id',b.id);if(error)msg('brMsg',errText(error));else{await loadStatic();renderAll()}})))}))))}
-$('brForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('brName').value.trim();if(!name)return;const{error}=await sb.from('branches').insert({name});if(error)return msg('brMsg',errText(error));$('brName').value='';await loadStatic();renderAll();msg('brMsg','Филиал добавлен. Назначьте его сотрудникам во вкладке «Сотрудники».',true)});
+/* ---------- филиалы ---------- */
+function renderBranches(){if(!isEditor())return;if(!branches.length){$('brList').replaceChildren(h('p',{class:'muted',text:'Филиалов пока нет — всё работает как один магазин.'}));return}
+  $('brList').replaceChildren(tbl(['Название','Сотрудников','Настройки',''],branches.map(b=>{const inp=h('input',{value:b.name,'aria-label':'Название'});inp.addEventListener('change',async()=>{const v=inp.value.trim();if(!v||v===b.name){inp.value=b.name;return}const{error}=await sb.from('branches').update({name:v}).eq('id',b.id);if(error){inp.value=b.name;msg('brMsg',errText(error),'bad')}else{b.name=v;renderAll()}});
+    return h('tr',{},h('td',{},inp),h('td',{class:'n',text:String(emps.filter(e=>e.branch_id===b.id).length)}),h('td',{},h('span',{class:'pill',text:b.settings?'свои':'общие'})),h('td',{},isOwner()?delBtn(async()=>{const{error}=await sb.from('branches').delete().eq('id',b.id);if(error)msg('brMsg',errText(error),'bad');else{await loadStatic();renderAll()}}):''))}),[1]))}
+$('brForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('brName').value.trim();if(!name)return;const{error}=await sb.from('branches').insert({name});if(error)return msg('brMsg',errText(error),'bad');$('brName').value='';await loadStatic();renderAll();msg('brMsg','Филиал добавлен. Назначьте его сотрудникам на вкладке «Сотрудники».','ok')});
 
-/* users */
+/* ---------- доступ: личные коды ---------- */
 const tmpClient=()=>window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'dm-tmp-'+Math.random()}});
-$('uType').addEventListener('change',()=>$('uEmailWrap').classList.toggle('hide',$('uType').value!=='code'?false:true));
-function showCode(name,code){const b=h('button',{class:'b ghost',type:'button',text:'Скопировать код',onclick:async()=>{try{await navigator.clipboard.writeText(code);b.textContent='Скопировано'}catch{b.textContent='Выделите и скопируйте вручную'}}});
-  $('uCode').replaceChildren(h('div',{class:'msg ok'},h('div',{text:'Код для '+name+':'}),h('div',{class:'codeShow',text:code}),h('div',{class:'note',text:'Передайте код человеку. Позже посмотреть его будет нельзя — только выдать новый.'}),b))}
-async function createCodeUser({name,role,branch_id}){const code=genCode();const cr=await codeCreds(code);
-  const{error:e1}=await sb.from('app_users').insert({email:cr.email,display_name:name,role,branch_id,login_type:'code'});if(e1)throw e1;
-  const{error:e2}=await tmpClient().auth.signUp(cr);if(e2){await sb.from('app_users').delete().eq('email',cr.email);throw e2}
-  return{code,email:cr.email}}
-function renderUsers(){if(!isAdmin())return;branchOptions($('uBranch'),{all:'Все филиалы',cur:$('uBranch').value});
-  $('uList').replaceChildren(h('table',{class:'stack'},h('thead',{},h('tr',{},['Email','Имя','Роль','Филиал','Telegram',''].map(t=>h('th',{text:t})))),
-    h('tbody',{},users.map(u=>{const self=u.email===me.email.toLowerCase();const role=h('select',{disabled:self},h('option',{value:'manager',text:'Управляющий'}),h('option',{value:'admin',text:'Администратор'}));role.value=u.role;
-      role.addEventListener('change',async()=>{const{error}=await sb.from('app_users').update({role:role.value}).eq('email',u.email);if(error){role.value=u.role;msg('uMsg',errText(error))}else u.role=role.value});
-      const br=h('select',{});branchOptions(br,{all:'Все филиалы',cur:u.branch_id||''});br.addEventListener('change',async()=>{const v=br.value||null;const{error}=await sb.from('app_users').update({branch_id:v}).eq('email',u.email);if(error){br.value=u.branch_id||'';msg('uMsg',errText(error))}else u.branch_id=v});
-      const isCode=u.login_type==='code';const newCode=isCode&&!self?delBtn(async b=>{b.disabled=true;try{const r=await createCodeUser({name:u.display_name||'',role:u.role,branch_id:u.branch_id});await sb.from('app_users').delete().eq('email',u.email);showCode(u.display_name||'',r.code);await loadUsers();renderUsers()}catch(err){b.disabled=false;msg('uMsg',authErr(err))}},'Новый код'):'';
-      return h('tr',{},h('td',{text:isCode?'вход по коду':u.email}),h('td',{text:u.display_name||''}),h('td',{},role),h('td',{},br),h('td',{text:u.tg_user_id?'привязан':'—'}),h('td',{style:'display:flex;gap:6px;flex-wrap:wrap'},newCode,self?h('span',{class:'note',text:'это вы'}):delBtn(async()=>{const{error}=await sb.from('app_users').delete().eq('email',u.email);if(error)msg('uMsg',errText(error));else{users=users.filter(x=>x.email!==u.email);renderUsers()}})))}))))}
+function brPicker(box,cur){const all=h('input',{type:'checkbox'});all.checked=!cur;const items=branches.map(b=>{const c=h('input',{type:'checkbox',value:b.id});c.checked=!!cur&&cur.includes(b.id);c.disabled=all.checked;return[b,c]});
+  all.addEventListener('change',()=>items.forEach(([,c])=>{c.disabled=all.checked;if(all.checked)c.checked=false}));
+  box.replaceChildren(h('label',{},all,'Все филиалы'),...items.map(([b,c])=>h('label',{},c,b.name)));
+  return()=>{if(all.checked||!branches.length)return null;const v=items.filter(([,c])=>c.checked).map(([b])=>b.id);return v.length?v:undefined}}
+let getNewBr=()=>null;
+function showCode(name,pin){const b=h('button',{class:'ghost',type:'button',text:'Скопировать код',onclick:async()=>{try{await navigator.clipboard.writeText(pin);b.textContent='Скопировано'}catch{b.textContent='Скопируйте вручную'}}});
+  $('uCode').replaceChildren(h('div',{class:'banner ok'},h('div',{text:'Код для «'+name+'»:'}),h('div',{class:'codeShow',text:pin}),h('div',{class:'sm',text:'Передайте код человеку. Его всегда можно посмотреть в списке ниже или выдать новый.'}),b))}
 function authErr(e){const m=e&&e.message||'';if(/confirmation email|sending/i.test(m))return 'Supabase пытается отправить письмо. Отключите Authentication → Sign In / Providers → Email → Confirm email и повторите.';if(/rate/i.test(m))return 'Слишком много попыток подряд, подождите минуту.';return errText(e)}
-$('uForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('uName').value.trim(),role=$('uRole').value,branch_id=$('uBranch').value||null;$('uCode').replaceChildren();if(!name)return msg('uMsg','Введите имя.');
-  const btn=e.submitter;btn.disabled=true;
-  try{if($('uType').value==='code'){const r=await createCodeUser({name,role,branch_id});showCode(name,r.code);msg('uMsg','')}
-    else{const email=$('uEmail').value.trim().toLowerCase();if(!email)throw new Error('Введите email.');if(users.some(u=>u.email===email))throw new Error('Этот email уже в списке.');
-      const{error}=await sb.from('app_users').insert({email,display_name:name,role,branch_id,login_type:'email'});if(error)throw error;msg('uMsg','Добавлен: '+email+'. Теперь он может зарегистрироваться на сайте.',true)}
-    $('uName').value='';$('uEmail').value='';await loadUsers();renderUsers()}catch(err){msg('uMsg',authErr(err))}btn.disabled=false});
+async function createPinUser({name,role,branches:br}){const pin=newPin();const cr=await pinCreds(pin);
+  const{error:e1}=await sb.from('app_users').insert({email:cr.email,display_name:name,role,branches:br,pin,login_type:'code',active:true});if(e1)throw e1;
+  const{error:e2}=await tmpClient().auth.signUp(cr);if(e2){await sb.from('app_users').delete().eq('email',cr.email);throw e2}
+  return pin}
+function renderAccess(){if(!isOwner())return;getNewBr=brPicker($('uBranches'),null);
+  const sorted=[...users].sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:(a.display_name||'').localeCompare(b.display_name||'','ru')));
+  $('uList').replaceChildren(tbl(['Имя','Доступ','Филиалы','Код','Статус',''],sorted.map(u=>{const self=u.email===me.email.toLowerCase();const isCode=u.login_type==='code';
+    const role=h('select',{disabled:self||u.role==='owner'},...Object.entries(ROLES).filter(([k])=>k!=='owner'||u.role==='owner').map(([k,v])=>h('option',{value:k,text:v})));role.value=u.role;
+    role.addEventListener('change',async()=>{const{error}=await sb.from('app_users').update({role:role.value}).eq('email',u.email);if(error){role.value=u.role;msg('uMsg',errText(error),'bad')}else u.role=role.value});
+    let brCell;if(u.role==='owner')brCell=h('span',{class:'muted',text:'все'});else{const box=h('div',{class:'chips'});const get=brPicker(box,Array.isArray(u.branches)&&u.branches.length?u.branches:null);
+      box.addEventListener('change',async()=>{const v=get();if(v===undefined){msg('uMsg','Отметьте хотя бы один филиал или «Все филиалы».','bad');return}const{error}=await sb.from('app_users').update({branches:v}).eq('email',u.email);if(error)msg('uMsg',errText(error),'bad');else u.branches=v});brCell=box}
+    const newCode=isCode?delBtn(async b=>{b.disabled=true;try{const pin=await createPinUser({name:u.display_name||'',role:u.role,branches:u.branches});await sb.from('app_users').delete().eq('email',u.email);showCode(u.display_name||'',pin);await loadUsers();renderAccess()}catch(err){b.disabled=false;msg('uMsg',authErr(err),'bad')}},'Новый код'):'';
+    const act=self?h('span',{class:'pill',text:'это вы'}):h('button',{class:'mini',type:'button',text:u.active?'Отключить':'Включить',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('app_users').update({active:!u.active}).eq('email',u.email);if(error){ev.target.disabled=false;msg('uMsg',errText(error),'bad')}else{u.active=!u.active;renderAccess()}}});
+    return h('tr',{class:u.active?'':'lv3'},h('td',{},h('b',{text:u.display_name||(u.role==='owner'?'Владелец':'')}),h('span',{class:'sm',text:isCode?'вход по коду':u.email})),h('td',{},role),h('td',{},brCell),
+      h('td',{},isCode?h('span',{class:'code',text:u.pin||'—'}):h('span',{class:'muted',text:'email'})),h('td',{},u.active?h('span',{class:'pill l1',text:'активен'}):h('span',{class:'pill l3',text:'отключён'})),
+      h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},newCode,act,self?'':delBtn(async()=>{const{error}=await sb.from('app_users').delete().eq('email',u.email);if(error)msg('uMsg',errText(error),'bad');else{users=users.filter(x=>x.email!==u.email);renderAccess()}}))))})))}
+$('uForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('uName').value.trim().replace(/\s+/g,' '),role=$('uRole').value,br=getNewBr();$('uCode').replaceChildren();
+  if(name.length<2)return msg('uMsg','Укажите имя (не меньше 2 букв).','bad');if(br===undefined)return msg('uMsg','Отметьте хотя бы один филиал или «Все филиалы».','bad');
+  if(users.some(u=>(u.display_name||'').trim().toLowerCase()===name.toLowerCase()))return msg('uMsg','Имя «'+name+'» уже есть. Добавьте фамилию или букву, чтобы различать.','bad');
+  const btn=e.submitter;btn.disabled=true;try{const pin=await createPinUser({name,role,branches:br});showCode(name,pin);msg('uMsg','');$('uName').value='';await loadUsers();renderAccess()}catch(err){msg('uMsg',authErr(err),'bad')}btn.disabled=false});
+$('uSelfCode').addEventListener('click',async e=>{const ex=users.find(u=>u.role==='owner'&&u.login_type==='code');if(ex){showCode(ex.display_name||'Владелец',ex.pin);return}
+  e.target.disabled=true;try{const pin=await createPinUser({name:myName||'Владелец',role:'owner',branches:null});showCode(myName||'Владелец',pin);await loadUsers();renderAccess()}catch(err){msg('uMsg',authErr(err),'bad')}e.target.disabled=false});
 
-function renderAll(){renderBranchSelect();renderEmpSelect();renderViolList();updPreview();renderJournal();renderTotals();renderStaff();renderCatalog();renderSettings();renderBranches();renderUsers()}
+function renderAll(){renderBranchSelect();renderEmpSelect();renderViolList();updPreview();renderJournal();renderTotals();renderStaff();renderCatalog();renderSettings();renderBranches();renderAccess()}
 }
 </script>
 </body>
