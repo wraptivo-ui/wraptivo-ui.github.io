@@ -312,6 +312,7 @@ td.barc{position:relative}
         <label class="wide">Название<input id="caName" required></label>
         <label>Раздел<input id="caSec" list="secList" required><datalist id="secList"></datalist></label>
         <label>Баллы<input id="caPts" type="number" min="0" step="0.5" required></label>
+        <label>Вес в рейтинге<input id="caWt" type="number" min="0" step="0.5" placeholder="как баллы"></label>
         <label class="chk" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="caSev"> Серьёзное</label>
       </div>
       <div class="actions"><button class="btn" type="submit">Добавить в справочник</button></div>
@@ -350,8 +351,8 @@ td.barc{position:relative}
       <div class="fgrid"><label class="chk"><input type="checkbox" id="sSeq"> Проверять последовательность новых кодов</label></div>
       <p class="sub" style="margin:8px 0 0">Повтор кода запрещён всегда. Последовательность: если последний код раздела 1.40, следующим можно добавить только 1.41; код с буквой (1.41М) — только когда уже есть 1.41; новый раздел — только следующий по номеру, начиная с .01. Пропуски, которые уже есть (например 1.34), можно заполнять. Общая для всех филиалов.</p>
       <h3>Рейтинг сотрудников</h3>
-      <div class="fgrid"><label>За 1 балл нарушений прибавлять к оценке, очков<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
-      <p class="sub" style="margin:8px 0 0">Оценка = баллы × это число (не больше 100). 0 — отлично, 100 — хуже всего. При 1: 0 баллов — 0 «отлично», 25 баллов — 25 «средне», 100 баллов и больше — 100 «критично». Общая для всех филиалов.</p>
+      <div class="fgrid"><label>Коэффициент: вес × это число = очки оценки<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
+      <p class="sub" style="margin:8px 0 0">Оценка = сумма весов нарушений за период × это число (не больше 100). Вес каждого нарушения задаётся в таблице справочника, колонка «Вес в рейтинге» — так рейтинг не зависит от баллов штрафа. 0 — отлично, 100 — хуже всего. При коэффициенте 1: вес 25 — оценка 25 «средне», вес 100 и больше — 100 «критично». Общая для всех филиалов.</p>
       <h3>Расчёт и лимит</h3>
       <div class="fgrid">
         <label>Уровень меры по баллам<select id="sWin"><option value="month">за календарный месяц</option><option value="days">за последние N дней (скользящее окно)</option></select></label>
@@ -505,7 +506,7 @@ function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+
 async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
   perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
   if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,code_rules:a.data.code_rules||{sequence:true}};
-  catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
+  catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points,weight:v.weight==null?+v.points:+v.weight})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
   const{data,error}=await sb.from('entries').select('*').gte('date',from).lt('date',r.next).order('date',{ascending:false}).order('created_at',{ascending:false}).limit(5000);if(error)throw error;allEntries=(data||[]).map(e=>({...e,total:+e.total,points:+e.points}))}
@@ -754,14 +755,15 @@ $('ocrSave').addEventListener('click',async e=>{const pick=ocrRows.filter(r=>r.o
 /* ---------- справочник ---------- */
 function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(catalog.map(v=>v.section))];const sel=$('cSec'),cur=sel.value;sel.replaceChildren(h('option',{value:'',text:'Все разделы'}),h('option',{value:'__sev',text:'Только серьёзные'}),...secs.map(s=>h('option',{value:s,text:s})));sel.value=cur;$('secList').replaceChildren(...secs.map(s=>h('option',{value:s})));
   $('cAdd').classList.toggle('hide',!ed);
-  $('cNote').textContent=(ed?'Баллы и отметку «серьёзное» можно менять прямо в таблице; уже сделанные записи не пересчитываются. ':'')+'«Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
+  $('cNote').textContent=(ed?'Баллы, вес и отметку «серьёзное» можно менять прямо в таблице. Баллы (штраф) в уже сделанных записях не пересчитываются, а вес в рейтинге применяется сразу ко всем записям. ':'')+'«Вес в рейтинге» — насколько нарушение портит оценку сотрудника и филиала. «Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
   const q=$('cSearch').value.trim().toLowerCase(),s=sel.value;const list=catalog.filter(v=>(!s||(s==='__sev'?v.severe:v.section===s))&&(!q||normCode(v.code).startsWith(normCode(q))||(v.code+' '+v.name).toLowerCase().includes(q)));
   const upd=async(v,patch,revert)=>{const{error}=await sb.from('violations').update(patch).eq('code',v.code);if(error){revert();$('cNote').textContent=errText(error)}else{Object.assign(v,patch);renderViolList()}};
-  $('cList').replaceChildren(tbl(['Код','Нарушение','Раздел','Баллы','Серьёзное',''],list.flatMap((v,i)=>{const hd=(s!=='__sev'&&!s&&(i===0||list[i-1].section!==v.section))?h('tr',{class:'secrow'},h('td',{colspan:'6',text:v.section||'Без раздела'})):null;let pts,sev;
+  $('cList').replaceChildren(tbl(['Код','Нарушение','Раздел','Баллы','Вес в рейтинге','Серьёзное',''],list.flatMap((v,i)=>{const hd=(s!=='__sev'&&!s&&(i===0||list[i-1].section!==v.section))?h('tr',{class:'secrow'},h('td',{colspan:'7',text:v.section||'Без раздела'})):null;let pts,sev,wt;
       if(ed){pts=h('input',{type:'number',min:'0',step:'0.5',value:v.points,style:'width:84px','aria-label':'Баллы'});pts.addEventListener('change',()=>{const p=+pts.value;if(!(p>=0)||p===v.points){pts.value=v.points;return}upd(v,{points:p},()=>pts.value=v.points)});
+        wt=h('input',{type:'number',min:'0',step:'0.5',value:v.weight,style:'width:84px','aria-label':'Вес в рейтинге'});wt.addEventListener('change',()=>{const p=+wt.value;if(wt.value===''||!(p>=0)||p===v.weight){wt.value=v.weight;return}upd(v,{weight:p},()=>wt.value=v.weight)});
         sev=h('input',{type:'checkbox','aria-label':'Серьёзное',style:'width:auto'});sev.checked=v.severe;sev.addEventListener('change',()=>upd(v,{severe:sev.checked},()=>sev.checked=v.severe))}
-      else{pts=document.createTextNode(num(v.points));sev=v.severe?h('span',{class:'ctl bad',text:'да'}):document.createTextNode('')}
-      return [hd,h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))].filter(Boolean)}),[3]))}
+      else{pts=document.createTextNode(num(v.points));wt=document.createTextNode(num(v.weight));sev=v.severe?h('span',{class:'ctl bad',text:'да'}):document.createTextNode('')}
+      return [hd,h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{class:'n'},wt),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))].filter(Boolean)}),[3,4]))}
 ['cSearch','cSec'].forEach(i=>$(i).addEventListener('input',renderCatalog));
 // проверка последовательности кодов вида 1.41 / 1.41М
 const pad2=n=>String(n).padStart(2,'0');
@@ -774,7 +776,7 @@ function codeSeqError(code){const m=code.match(/^(\d+)\.(\d+)(.*)$/);if(!m)retur
   if(num>mx+1){const miss=num-mx-1;return 'пропущена последовательность: последний код раздела '+pre+' — '+pre+'.'+pad2(mx)+', следующим должен быть '+pre+'.'+pad2(mx+1)+(miss>1?' (пропущено '+miss+': '+pre+'.'+pad2(mx+1)+'–'+pre+'.'+pad2(num-1)+')':'')+'.'}
   if(num<1)return 'номер должен начинаться с .01.';return ''}
 $('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=normCode($('caCode').value).toUpperCase();const dup=byCode(code);if(dup)return msg('caMsg','Ошибка: код '+dup.code+' уже есть в справочнике — «'+dup.name+'». Повторно ввести тот же код нельзя.','bad');const seqErr=gcfg.code_rules?.sequence!==false?codeSeqError(code):'';if(seqErr)return msg('caMsg','Ошибка: '+seqErr,'bad');
-  const item={code,name:$('caName').value.trim(),section:$('caSec').value.trim(),points:+$('caPts').value||0,severe:$('caSev').checked,sort:(catalog.reduce((m,v)=>Math.max(m,v.sort||0),0)+1)};
+  const item={code,name:$('caName').value.trim(),section:$('caSec').value.trim(),points:+$('caPts').value||0,weight:$('caWt').value===''?(+$('caPts').value||0):Math.max(0,+$('caWt').value),severe:$('caSev').checked,sort:(catalog.reduce((m,v)=>Math.max(m,v.sort||0),0)+1)};
   const{error}=await sb.from('violations').insert(item);if(error)return msg('caMsg',errText(error),'bad');catalog.push(item);catalog=sortCat(catalog);msg('caMsg','Добавлено: '+code,'ok');$('cAdd').reset();renderViolList();renderCatalog()});
 
 /* ---------- настройки ---------- */
@@ -871,7 +873,7 @@ $('uSelfCode').addEventListener('click',async e=>{const ex=users.find(u=>u.role=
 /* ---------- выборка за период (рейтинг, нарушители) ---------- */
 const rangeCache=new Map();
 async function loadRange(from,to){const key=from+'|'+to;if(rangeCache.has(key))return rangeCache.get(key);
-  let all=[];for(let off=0;;off+=1000){let q=sb.from('entries').select('emp_id,emp_name,position,branch_id,code,name,total,repeat_no,date').order('date',{ascending:true}).range(off,off+999);if(from)q=q.gte('date',from);if(to)q=q.lte('date',to);const{data,error}=await q;if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break}
+  let all=[];for(let off=0;;off+=1000){let q=sb.from('entries').select('emp_id,emp_name,position,branch_id,code,name,total,qty,repeat_no,date').order('date',{ascending:true}).range(off,off+999);if(from)q=q.gte('date',from);if(to)q=q.lte('date',to);const{data,error}=await q;if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break}
   all=all.map(e=>({...e,total:+e.total}));rangeCache.set(key,all);setTimeout(()=>rangeCache.delete(key),60000);return all}
 const GRADES=[[10,'отлично','#17784a','#dcf2e6'],[20,'хорошо','#3f6fd1','#e3ebfb'],[30,'средне','#8f5700','#faeac8'],[45,'плохо','#b45309','#fde3c8'],[1e9,'критично','#b02a22','#fadedb']];
 const gradeOf=sc=>{const g=GRADES.find(x=>sc<=x[0]);return{t:g[1],c:g[2],bg:g[3]}};
@@ -880,22 +882,24 @@ const avOf=name=>{const p=String(name||'?').trim().split(/\s+/);const ini=((p[0]
 const scFmt=x=>(Math.round(x*10)/10).toLocaleString('ru-RU');
 function perRange(){const v=$('rPer').value;const r=monthRange();if(v==='all')return{from:null,to:r.end,label:'за всё время'};const n=+v;const[y,m]=month.split('-').map(Number);const st=new Date(y,m-n,1);return{from:iso(st),to:r.end,label:n===1?'за '+monthName(month):'за '+n+' мес. по '+monthName(month)}}
 async function loadRating(){$('rList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));const pr=perRange();try{renderRating(await loadRange(pr.from,pr.to),pr)}catch(e){$('rList').replaceChildren(h('p',{class:'muted',text:errText(e)}))}}
+// вес нарушения для рейтинга (из справочника) × количество; если кода уже нет — его баллы
+const wOf=x=>{const v=byCode(x.code);return v?(+v.weight)*(+x.qty||1):(+x.total||0)};
 function renderRating(ents,pr){const k=gcfg.rating_k;const q=$('rSearch').value.trim().toLowerCase();
   $('rTitle').textContent='Рейтинг сотрудников '+pr.label+(curBranch?' · '+brName(curBranch):'');
-  $('rHow').textContent='Каждый сотрудник начинает с 0 — это лучший результат. За каждый балл нарушений за период прибавляется '+num(k)+' (настраивается в «Справочнике» → «Рейтинг сотрудников»), максимум 100 — хуже всего. Оценки: 0–10 отлично, 10,1–20 хорошо, 20,1–30 средне, 30,1–45 плохо, больше 45 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
-  const map=new Map();for(const e of visEmps().filter(e=>e.active))map.set(e.id,{e,p:0,n:0,r:0});
-  for(const x of ents){if(!inBranch(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);if(!emp)continue;m={e:emp,p:0,n:0,r:0};map.set(x.emp_id,m)}m.p+=x.total;m.n++;if((x.repeat_no||1)>1)m.r++}
-  let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,m.p*k))})).sort((a,b)=>a.sc-b.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
+  $('rHow').textContent='Каждый сотрудник начинает с 0 — это лучший результат. За каждое нарушение прибавляется его вес из справочника (колонка «Вес в рейтинге») × количество × '+num(k)+' (коэффициент в «Справочнике» → «Рейтинг сотрудников»), максимум 100 — хуже всего. Оценки: 0–10 отлично, 10,1–20 хорошо, 20,1–30 средне, 30,1–45 плохо, больше 45 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
+  const map=new Map();for(const e of visEmps().filter(e=>e.active))map.set(e.id,{e,p:0,n:0,r:0,w:0});
+  for(const x of ents){if(!inBranch(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);if(!emp)continue;m={e:emp,p:0,n:0,r:0,w:0};map.set(x.emp_id,m)}m.p+=x.total;m.w+=wOf(x);m.n++;if((x.repeat_no||1)>1)m.r++}
+  let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,m.w*k))})).sort((a,b)=>a.sc-b.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
   const avg=L.length?L.reduce((s,x)=>s+x.sc,0)/L.length:0;const clean=L.filter(x=>!x.n).length;
   $('rKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Средняя оценка'}),h('b',{},scFmt(avg),h('i',{text:' / 100'})),h('div',{class:'kb'},h('u',{style:'width:'+avg.toFixed(0)+'%'}))),h('div',{class:'kpi'},h('span',{text:'Без нарушений'}),h('b',{},String(clean),h('i',{text:' из '+L.length}))),h('div',{class:'kpi bad'},h('span',{text:'Критично'}),h('b',{text:String(L.filter(x=>x.sc>45).length)})));
   renderBranchRating(L,ents,pr);
   const ranked=L.map((x,i)=>({...x,rank:i+1}));const shown=ranked.filter(x=>!q||x.e.name.toLowerCase().includes(q));
   if(!shown.length){$('rList').replaceChildren(h('p',{class:'muted',text:'Сотрудников нет.'}));return}
   const mx=Math.max(1,...shown.map(x=>x.n));const showBr=!curBranch&&branches.length>1;
-  $('rList').replaceChildren(tbl(['№','Сотрудник','Оценка',...(showBr?['Филиал']:[]),'Нарушений','Баллов','Повторов'],shown.map(x=>{const g=gradeOf(x.sc);
+  $('rList').replaceChildren(tbl(['№','Сотрудник','Оценка',...(showBr?['Филиал']:[]),'Нарушений','Вес','Баллов','Повторов'],shown.map(x=>{const g=gradeOf(x.sc);
     return h('tr',{},h('td',{class:'c'},h('span',{class:'rk'+(x.rank<=3?' r'+x.rank:''),text:String(x.rank)})),h('td',{},h('span',{class:'nm'},avOf(x.e.name),h('span',{},h('b',{text:x.e.name}),h('span',{class:'sm',text:x.e.position||''})))),
       h('td',{style:'white-space:nowrap'},h('span',{class:'ring',style:'--p:'+x.sc.toFixed(1)+';--c:'+g.c},h('i',{text:scFmt(x.sc)})),h('span',{class:'pill',style:'background:'+g.bg+';color:'+g.c,text:g.t})),
-      ...(showBr?[h('td',{text:brName(x.e.branch_id)})]:[]),h('td',{class:'n',style:x.n?'background:linear-gradient(90deg,var(--bad-soft) '+(x.n/mx*100).toFixed(0)+'%,transparent 0)':null,text:x.n?String(x.n):'–'}),h('td',{class:'n',text:x.p?num(x.p):'–'}),h('td',{class:'n',text:x.r?String(x.r):'–'}))}),(showBr?[4,5,6]:[3,4,5])),h('p',{class:'sub',style:'margin:10px 0 0',text:'Красная полоса — число нарушений относительно других сотрудников в списке.'}))}
+      ...(showBr?[h('td',{text:brName(x.e.branch_id)})]:[]),h('td',{class:'n',style:x.n?'background:linear-gradient(90deg,var(--bad-soft) '+(x.n/mx*100).toFixed(0)+'%,transparent 0)':null,text:x.n?String(x.n):'–'}),h('td',{class:'n',text:x.w?num(x.w):'–'}),h('td',{class:'n',text:x.p?num(x.p):'–'}),h('td',{class:'n',text:x.r?String(x.r):'–'}))}),(showBr?[4,5,6,7]:[3,4,5,6])),h('p',{class:'sub',style:'margin:10px 0 0',text:'Красная полоса — число нарушений относительно других сотрудников в списке.'}))}
 // штраф сотрудника за период: по каждому месяцу отдельно (пороги месячные), с лимитом от зарплаты; за выбранный месяц учитывается ручная сумма
 function fineForPeriod(emp,list){const byM=new Map();for(const x of list){const m=x.date.slice(0,7);byM.set(m,(byM.get(m)||0)+x.total)}
   let sum=0;for(const [m,p] of byM){const c=cfgFor(emp.branch_id);const f=fineOf(p,c);const cap=emp.salary&&c.cap_pct<100?emp.salary*c.cap_pct/100:null;let v=cap==null?f:Math.min(f,cap);if(m===month){const adj=adjusts.find(a=>a.emp_id===emp.id);if(adj)v=adj.amount}sum+=v}return sum}
@@ -949,7 +953,7 @@ $('vCopy').addEventListener('click',async()=>{const lines=[['Сотрудник'
 
 /* ---------- история ---------- */
 const TBL={entries:'Записи',fine_adjust:'Ручной штраф',employees:'Сотрудники',violations:'Справочник',settings:'Настройки',branches:'Филиалы',app_users:'Доступ',role_perms:'Возможности ролей'};
-const FLD={name:'название',position:'должность',salary:'зарплата',active:'статус',branch_id:'филиал',points:'баллы',severe:'серьёзное',section:'раздел',code:'код',cap_pct:'лимит, %',level_window:'уровень меры',level_days:'окно, дней',repeat:'повторы',scale:'пороги',settings:'свои настройки',role:'доступ',branches:'филиалы',display_name:'имя',amount:'сумма',note:'причина',date:'дата',qty:'кол-во',total:'баллы',comment:'комментарий',emp_name:'сотрудник'};
+const FLD={name:'название',position:'должность',salary:'зарплата',active:'статус',branch_id:'филиал',points:'баллы',severe:'серьёзное',weight:'вес в рейтинге',section:'раздел',code:'код',cap_pct:'лимит, %',level_window:'уровень меры',level_days:'окно, дней',repeat:'повторы',scale:'пороги',settings:'свои настройки',role:'доступ',branches:'филиалы',display_name:'имя',amount:'сумма',note:'причина',date:'дата',qty:'кол-во',total:'баллы',comment:'комментарий',emp_name:'сотрудник'};
 const SKIP=new Set(['updated_at','created_at','id','sort','created_by','login_type','email','month','emp_id','mult','repeat_no','source','by_name']);
 const empNameById=id=>emps.find(e=>e.id===id)?.name||'сотрудник';
 function fv(k,v){if(v==null||v==='')return '—';if(typeof v==='boolean')return k==='active'?(v?'работает':'отключён'):(v?'да':'нет');
