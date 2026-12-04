@@ -874,6 +874,7 @@ const STOP = new Set(('фио ф.и.о сотрудник сотрудники �
   'дата время начало конец перерыв обед с до по и на в за от тел телефон номер магазин филиал the mart смена1 смена2 норма факт подпись примечание статус активен уволен').split(/\s+/));
 const PATRO = /(вич|вна|ична|инична|угли|ўғли|оглы|огли|кизи|қизи|кызы|qizi|o'g'li|og'li)$/i;
 const isPos = t => { const l = t.toLowerCase(); return POS_WORDS.some(w => l.includes(w)) };
+const fmtPos0 = x => { x = String(x).toLowerCase().trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : '' };
 const cap1 = w => w.split('-').map(p => p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p).join('-');
 const LETTER = /[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]/;
 function classify(tok) {
@@ -912,24 +913,33 @@ function parseStaffText(txt, exclude = []) {
   const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
   const add = (parts, pos, single) => {
     if (parts.length < 2 && !single) return;
+    if (!parts.some(w => /^[А-ЯЁA-Z]\./.test(w) || w.replace(/[^A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]/g, '').length >= 3)) return; // «Ря Ей» — мусор распознавания
     if (parts.length === 1 && out.some(x => x.name.split(' ').length > 1 && x.name.split(' ').some(w => norm(w) === norm(parts[0])))) return;
     const name = parts.join(' ');
     if (excl.has(norm(name))) return;
     const key = norm(name); if (seen.has(key)) { if (pos) { const o = out.find(x => norm(x.name) === key); if (o && !o.position) o.position = pos } return }
     seen.add(key); out.push({ name, position: pos || '' });
   };
+  const letters = String(txt || '').replace(/[^A-Za-zА-Яа-яЁё]/g, ''); const cyrDoc = letters && (letters.replace(/[^А-Яа-яЁё]/g, '').length / letters.length) > 0.6;
   let pendingNoPos = null, pendingSingle = null; // человек с прошлой строки без должности
   for (const line of lines) {
     const toks = preSplit(line).split(/[\s|,;\t]+/).filter(Boolean).map(classify);
     // собираем «прогоны» слов имени; должность — ближайшая после прогона в этой же строке
-    const runs = []; let cur = null;
+    const runs = []; let cur = null; const prePos = []; let nextPos = [];
+    const fs = toks.find(c => c.k === 'name' || c.k === 'ini' || c.k === 'pos'); const before = !!fs && fs.k === 'pos'; // строка вида «Должность: Имя»
     for (const c of toks) {
-      if (c.k === 'name' || c.k === 'ini') { if (!cur) { cur = { parts: [], pos: '' }; runs.push(cur) } cur.parts.push(c.t); continue }
-      if (c.k === 'pos') { const r = runs.length ? runs[runs.length - 1] : null; if (r && (!r.pos || r.posParts)) { r.posParts = (r.posParts || []).concat(c.t); r.pos = r.posParts.join(' ') } else if (!r && pendingNoPos && (!pendingNoPos.position || pendingNoPos._fromNext)) { pendingNoPos.position = (pendingNoPos._fromNext ? pendingNoPos.position + ' ' : '') + c.t.toLowerCase(); pendingNoPos._fromNext = true } cur = null; continue }
+      if (c.k === 'name' || c.k === 'ini') { if (!cur) { cur = { parts: [], pos: '' }; if (before && nextPos.length) { cur.pos = nextPos.join(' '); cur.fixed = true; nextPos = [] } runs.push(cur) } cur.parts.push(c.t); continue }
+      if (c.k === 'pos' && before && runs.length) { nextPos.push(c.t); cur = null; continue }
+      if (c.k === 'pos') { const r = runs.length ? runs[runs.length - 1] : null; if (r && (!r.pos || r.posParts)) { r.posParts = (r.posParts || []).concat(c.t); r.pos = r.posParts.join(' ') } else if (!r) { prePos.push(c.t) } cur = null; continue }
+      if (c.k === 'low' && !runs.length && prePos.length) { prePos.push(c.t); continue }
       if (c.k === 'low' && cur === null && runs.length && runs[runs.length - 1].posParts) { runs[runs.length - 1].pos += ' ' + c.t; continue } // «продавец консультант»
       cur = null;
     }
     if (!runs.length) { const pi = toks.findIndex(c => c.k === 'pos'); if (pi >= 2) { const lw = []; for (let j = pi - 1; j >= 0 && toks[j].k === 'low' && lw.length < 3; j--) lw.unshift(cap1(toks[j].t)); if (lw.length >= 2) runs.push({ parts: lw, pos: toks.slice(pi).filter(c => c.k === 'pos' || c.k === 'low').map(c => c.t).join(' ') }) } }
+    if (prePos.length) {
+      if (runs.length) { if (!runs[0].pos) runs[0].pos = prePos.join(' ') }                       // «Кассир: Иванов Алексей»
+      else if (pendingNoPos && !pendingNoPos.position) { pendingNoPos.position = fmtPos0(prePos.join(' ')) } // должность строкой ниже
+    }
     // длинный прогон — это несколько людей подряд (колонки): режем по отчеству или по 2 слова
     const people = [];
     for (const r of runs) {
@@ -948,7 +958,8 @@ function parseStaffText(txt, exclude = []) {
     const fmtPos = x => { x = x.toLowerCase().trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : '' };
     // одно имя без фамилии: берём, если рядом должность или в строке больше ничего нет (только номер, время, смена)
     const onlyOne = runs.length === 1 && runs[0].parts.length === 1 && !toks.some(c => c.k === 'low');
-    for (const pp of people) add(pp.parts, fmtPos(pp.pos || ''), pp.parts.length === 1 && (!!pp.pos || onlyOne));
+    const okSingle = w => w.replace(/[^A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]/g, '').length >= 3 && !(cyrDoc && /^[A-Za-z]+$/.test(w)) && /[аеёиоуыэюяaeiouўАЕЁИОУЫЭЮЯAEIOUЎ]/.test(w);
+    for (const pp of people) add(pp.parts, fmtPos(pp.pos || ''), pp.parts.length === 1 && okSingle(pp.parts[0]) && (!!pp.pos || onlyOne));
     if (onlyOne && !people[0].pos) { const o = out.find(x => norm(x.name) === norm(people[0].parts[0])); if (o) pendingSingle = o }
     if (!people.length && pendingNoPos && pendingNoPos._fromNext) pendingNoPos.position = fmtPos(pendingNoPos.position);
     pendingNoPos = people.length && !people[people.length - 1].pos ? out.find(x => norm(x.name) === norm(people[people.length - 1].parts.join(' '))) : (people.length ? null : pendingNoPos);
