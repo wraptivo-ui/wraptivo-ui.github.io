@@ -73,7 +73,7 @@ button.mini{background:none;border:1px solid var(--line);border-radius:6px;paddi
 button.mini:hover{background:var(--surface2);color:var(--ink)}
 button.mini.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
 .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
-.preview{font-size:13px;color:var(--ink2)}.preview b{color:var(--ink);font-size:15px}
+.preview{font-size:13px;color:var(--ink2);min-height:22px;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}.preview b{color:var(--ink);font-size:15px}
 .banner{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:var(--ink);font-size:13px;border-left:3px solid var(--warn)}
 .banner.ok{background:var(--good-soft);border-left-color:var(--good)}
 .banner.bad{background:var(--bad-soft);border-left-color:var(--bad)}
@@ -123,6 +123,15 @@ details summary{cursor:pointer}
 .pop .o .s{grid-column:2/4;color:var(--ink2);font-size:11.5px}
 .pop .grp{position:sticky;top:0;background:var(--surface2);color:var(--ink2);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:5px 10px}
 .pop .none{padding:10px;color:var(--ink2);font-size:13px}
+.ring{--p:0;--c:var(--accent);position:relative;width:46px;height:46px;border-radius:50%;display:inline-grid;place-items:center;vertical-align:middle;margin-right:6px;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--surface2) 0)}
+.ring::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--surface)}
+.ring i{position:relative;font:700 12px Montserrat,var(--font);font-style:normal}
+.rk{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:700 12px Montserrat,var(--font);color:var(--ink2)}
+.rk.r1{background:#ffc800;color:#111}.rk.r2{background:#d9d9d4;color:#111}.rk.r3{background:#d8a070;color:#111}
+.nm{display:flex;align-items:center;gap:10px}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:700 12px Montserrat,var(--font);color:#111;flex:none}
+td.c,th.c{text-align:center}
+td.barc{position:relative}
 .hide{display:none!important}
 #login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:var(--bg)}
 #login form{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:12px}
@@ -160,6 +169,8 @@ details summary{cursor:pointer}
     <nav id="tabs" role="tablist" aria-label="Разделы">
       <button role="tab" data-t="journal" aria-selected="true">Журнал</button>
       <button role="tab" data-t="totals" aria-selected="false">Итоги</button>
+      <button role="tab" data-t="rating" aria-selected="false">Рейтинг</button>
+      <button role="tab" data-t="violators" aria-selected="false">Нарушители</button>
       <button role="tab" data-t="staff" aria-selected="false">Сотрудники</button>
       <button role="tab" data-t="catalog" aria-selected="false">Справочник</button>
       <button role="tab" data-t="settings" aria-selected="false">Настройки</button>
@@ -214,6 +225,35 @@ details summary{cursor:pointer}
       <div id="tTable"></div>
       <div class="actions"><button class="ghost" type="button" id="tCopy">Скопировать для Excel</button><span class="muted" id="tCopyMsg"></span></div>
       <p class="sub" id="tNote" style="margin:10px 0 0"></p>
+    </div>
+  </section>
+
+  <section id="rating" class="view hide">
+    <div class="card">
+      <h2 id="rTitle">Рейтинг сотрудников</h2>
+      <div class="bar" style="margin-bottom:12px">
+        <label>Период<select id="rPer"><option value="1">Месяц (выбранный вверху)</option><option value="3">3 месяца</option><option value="12">12 месяцев</option><option value="all">За всё время</option></select></label>
+        <label style="flex:1">Поиск<input id="rSearch" placeholder="ФИО"></label>
+      </div>
+      <details class="hint"><summary>Как считается оценка</summary><p class="sub" style="margin:6px 0 0" id="rHow"></p></details>
+      <div class="kpis" id="rKpi"></div>
+      <div id="rList"></div>
+    </div>
+  </section>
+
+  <section id="violators" class="view hide">
+    <div class="card">
+      <h2>Нарушители</h2>
+      <div class="bar" style="margin-bottom:12px">
+        <label>С<input type="date" id="vFrom"></label>
+        <label>По<input type="date" id="vTo"></label>
+        <label>Филиал<select id="vBranch"></select></label>
+        <label>Сортировка<select id="vSort"><option value="p">по баллам</option><option value="n">по количеству нарушений</option><option value="r">по повторам</option><option value="s">по серьёзным</option><option value="d">по последнему нарушению</option></select></label>
+        <label class="chk" style="padding-bottom:8px"><input type="checkbox" id="vRepOnly"> только с повторами</label>
+      </div>
+      <div class="kpis" id="vKpi"></div>
+      <div id="vList"></div>
+      <div class="actions"><button class="ghost" type="button" id="vCopy">Скопировать для Excel</button><span class="muted" id="vCopyMsg"></span></div>
     </div>
   </section>
 
@@ -272,6 +312,9 @@ details summary{cursor:pointer}
       </div>
       <p class="sub" style="margin:8px 0 0">Пример: опоздание 5 б. При множителях 1,5 и 2 второе опоздание за 30 дней даст 7,5 б., третье и следующие — по 10 б.</p>
 
+      <h3>Рейтинг сотрудников</h3>
+      <div class="fgrid"><label>За 1 балл нарушений снимать из 100, очков<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
+      <p class="sub" style="margin:8px 0 0">Оценка = 100 − баллы × это число (не ниже 0). При 1: 0 баллов — 100 «отлично», 25 баллов — 75 «средне», 100 баллов и больше — 0. Общая для всех филиалов.</p>
       <h3>Расчёт и лимит</h3>
       <div class="fgrid">
         <label>Уровень меры по баллам<select id="sWin"><option value="month">за календарный месяц</option><option value="days">за последние N дней (скользящее окно)</option></select></label>
@@ -343,7 +386,7 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY);
 
 let me=null,myRole=null,myBranches=null,myName='';
 const DEF_REPEAT={enabled:true,days:30,mults:[1,1.5,2]};
-let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT};
+let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1};
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();$('fBy').value=ls.get('by')||'';
@@ -366,8 +409,8 @@ tick();setInterval(tick,15000);
 
 /* ---------- вкладки ---------- */
 const tabs=[...document.querySelectorAll('#tabs button')];
-const SECTIONS=['journal','totals','staff','catalog','settings','access','history'];
-function showTab(t){if(!SECTIONS.includes(t)||((t==='access'||t==='history')&&!isOwner()))t='journal';if(t==='history')loadHistory();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
+const SECTIONS=['journal','totals','rating','violators','staff','catalog','settings','access','history'];
+function showTab(t){if(!SECTIONS.includes(t)||((t==='access'||t==='history')&&!isOwner()))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -414,7 +457,7 @@ const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolea
 /* ---------- данные ---------- */
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
 async function loadStatic(){const[a,b,c,d]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name')]);
-  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT};
+  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k};
   catalog=(b.data||[]).map(v=>({...v,points:+v.points}));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
@@ -422,9 +465,9 @@ async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDa
 async function loadAdjust(){const{data}=await sb.from('fine_adjust').select('*').eq('month',month);adjusts=(data||[]).map(a=>({...a,amount:+a.amount}))}
 async function loadUsers(){if(!isOwner())return;const{data}=await sb.from('app_users').select('*').order('created_at');users=data||[]}
 async function loadAll(){status('Загрузка…');try{await loadStatic();await Promise.all([loadEntries(),loadUsers(),loadAdjust()]);status('')}catch(e){status('Не удалось загрузить данные: '+(e.message||''))}renderAll()}
-async function refreshEntries(){try{await Promise.all([loadEntries(),loadAdjust()])}catch{}renderJournal();renderTotals()}
+async function refreshEntries(){rangeCache.clear();try{await Promise.all([loadEntries(),loadAdjust()])}catch{}renderJournal();renderTotals();if(!$('rating').classList.contains('hide'))loadRating();if(!$('violators').classList.contains('hide'))loadViolators()}
 $('month').addEventListener('change',()=>{if(!$('month').value)return;month=$('month').value;refreshEntries()});
-$('branch').addEventListener('change',()=>{curBranch=$('branch').value;ls.set('branch',curBranch);renderAll()});
+$('branch').addEventListener('change',()=>{curBranch=$('branch').value;ls.set('branch',curBranch);renderAll();if(!$('rating').classList.contains('hide'))loadRating()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&myRole)loadAll()});
 setInterval(()=>{if(!document.hidden&&me&&myRole)refreshEntries()},60000);
 
@@ -454,11 +497,12 @@ function openPop(){const inp=$('fViol'),pop=$('violPop');const q=inp.value.trim(
   const rows=[];let sec=null;for(const [i,v] of list.entries()){if(!q&&v.section!==sec){sec=v.section;rows.push(h('div',{class:'grp',text:sec||'Без раздела'}))}
     rows.push(h('div',{class:'o'+(i===popIdx?' on':''),role:'option','data-i':i,onmousedown:ev=>{ev.preventDefault();pickViol(i)}},h('span',{class:'c',text:v.code}),h('span',{class:'n',title:v.name,text:v.name}),h('span',{class:'p',text:num(v.points)+' б.'}),v.severe?h('span',{class:'s',text:'серьёзное'}):''))}
   pop.replaceChildren(...(rows.length?rows:[h('div',{class:'none',text:'Ничего не найдено'})]));pop.classList.remove('hide');inp.setAttribute('aria-expanded','true');
-  const on=pop.querySelector('.o.on');if(on)on.scrollIntoView({block:'nearest'})}
+  popScroll()}
+function popScroll(){const pop=$('violPop'),on=pop.querySelector('.o.on');if(!on){return}const t=on.offsetTop,b=t+on.offsetHeight;if(t<pop.scrollTop+28)pop.scrollTop=Math.max(0,t-28);else if(b>pop.scrollTop+pop.clientHeight)pop.scrollTop=b-pop.clientHeight}
 function closePop(){$('violPop').classList.add('hide');$('fViol').setAttribute('aria-expanded','false')}
-function pickViol(i){const v=popItems[i];if(!v)return;$('fViol').value=violLabel(v);closePop();updPreview();$('fQty').focus()}
-function movePop(d){if(!popItems.length)return;popIdx=(popIdx+d+popItems.length)%popItems.length;for(const el of $('violPop').querySelectorAll('.o'))el.classList.toggle('on',+el.dataset.i===popIdx);const on=$('violPop').querySelector('.o.on');if(on)on.scrollIntoView({block:'nearest'})}
-$('fViol').addEventListener('focus',openPop);$('fViol').addEventListener('click',openPop);
+function pickViol(i){const v=popItems[i];if(!v)return;$('fViol').value=violLabel(v);closePop();updPreview();$('fQty').focus({preventScroll:true})}
+function movePop(d){if(!popItems.length)return;popIdx=(popIdx+d+popItems.length)%popItems.length;for(const el of $('violPop').querySelectorAll('.o'))el.classList.toggle('on',+el.dataset.i===popIdx);popScroll()}
+$('fViol').addEventListener('focus',openPop);$('fViol').addEventListener('click',()=>{if($('violPop').classList.contains('hide'))openPop()});
 $('fViol').addEventListener('input',openPop);
 $('fViol').addEventListener('blur',()=>setTimeout(closePop,120));
 $('fViol').addEventListener('keydown',e=>{const open=!$('violPop').classList.contains('hide');
@@ -592,7 +636,7 @@ function loadDraft(){const bid=$('sTarget').value;const b=branches.find(x=>x.id=
   const src=bid&&b?.settings?{...gcfg,...b.settings}:gcfg;sDraft=JSON.parse(JSON.stringify({cap_pct:src.cap_pct,level_window:src.level_window,level_days:src.level_days,repeat:{...DEF_REPEAT,...(src.repeat||{})},scale:sortedScale(src)}));sDirty=false;drawDraft()}
 function draftEditable(){return isEditor()&&(!$('sTarget').value||$('sOwn').checked)}
 function drawDraft(){const ed=draftEditable();$('sCap').value=String(sDraft.cap_pct);$('sWin').value=sDraft.level_window;$('sDays').value=sDraft.level_days;$('sDaysWrap').classList.toggle('hide',sDraft.level_window!=='days');
-  ['sCap','sWin','sDays','sAddRow','rOn','rDays','rM2','rM3'].forEach(i=>$(i).disabled=!ed);$('sOwn').disabled=!isEditor();const rp=sDraft.repeat;$('rOn').checked=!!rp.enabled;$('rDays').value=rp.days;$('rM2').value=rp.mults[1]??1.5;$('rM3').value=rp.mults[2]??rp.mults[1]??2;$('sSave').classList.toggle('hide',!isEditor());
+  ['sCap','sWin','sDays','sAddRow','rOn','rDays','rM2','rM3'].forEach(i=>$(i).disabled=!ed);$('sRk').value=gcfg.rating_k;$('sRk').disabled=!isEditor()||!!$('sTarget').value;$('sOwn').disabled=!isEditor();const rp=sDraft.repeat;$('rOn').checked=!!rp.enabled;$('rDays').value=rp.days;$('rM2').value=rp.mults[1]??1.5;$('rM3').value=rp.mults[2]??rp.mults[1]??2;$('sSave').classList.toggle('hide',!isEditor());
   const inp=(i,k,type,w)=>{const el=h('input',{type,value:sDraft.scale[i][k]??'',disabled:!ed,style:w?'width:'+w:null,'aria-label':k,step:type==='number'?(k==='from'?'0.5':'1000'):null});el.addEventListener('input',()=>{sDirty=true;sDraft.scale[i][k]=type==='number'?(el.value===''?'':+el.value):el.value;calc()});return el};
   $('sScale').replaceChildren(tbl(['От баллов','Уровень','Мера','Штраф, сум','+ за балл сверх порога',''],sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px')),
     h('td',{},ed?h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{sDirty=true;sDraft.scale.splice(i,1);drawDraft()}}):'')))));
@@ -611,7 +655,7 @@ $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(!isEditor()
   const scale=sDraft.scale.filter(s=>s.label&&s.from!=='').map(s=>({from:+s.from,label:String(s.label).trim(),action:String(s.action||'').trim(),fine:+s.fine||0,per_point:+s.per_point||0})).sort((a,b)=>a.from-b.from);
   if(new Set(scale.map(s=>s.from)).size!==scale.length)return msg('sMsg','Два порога начинаются с одного числа баллов — исправьте.','bad');
   const data={cap_pct:+$('sCap').value,level_window:$('sWin').value,level_days:Math.min(730,Math.max(7,+$('sDays').value||90)),repeat:{enabled:$('rOn').checked,days:Math.min(365,Math.max(1,+$('rDays').value||30)),mults:[1,Math.max(1,+$('rM2').value||1),Math.max(1,+$('rM3').value||1)]},scale};
-  let error;if(!bid)({error}=await sb.from('settings').update(data).eq('id',1));else({error}=await sb.from('branches').update({settings:$('sOwn').checked?data:null}).eq('id',bid));
+  let error;if(!bid)({error}=await sb.from('settings').update({...data,rating_k:Math.min(100,Math.max(0,+$('sRk').value||0))}).eq('id',1));else({error}=await sb.from('branches').update({settings:$('sOwn').checked?data:null}).eq('id',bid));
   if(error)return msg('sMsg',errText(error),'bad');await loadStatic();await loadEntries();sDirty=false;renderAll();$('sTarget').value=bid;loadDraft();msg('sMsg','Сохранено.','ok')});
 
 /* ---------- филиалы ---------- */
@@ -652,6 +696,58 @@ $('uForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('
   const btn=e.submitter;btn.disabled=true;try{const pin=await createPinUser({name,role,branches:br});showCode(name,pin);msg('uMsg','');$('uName').value='';await loadUsers();renderAccess()}catch(err){msg('uMsg',authErr(err),'bad')}btn.disabled=false});
 $('uSelfCode').addEventListener('click',async e=>{const ex=users.find(u=>u.role===myRole&&u.login_type==='code'&&(u.display_name||'')===(myName||ROLES[myRole]));if(ex){showCode(ex.display_name||ROLES[myRole],ex.pin);return}
   e.target.disabled=true;try{const pin=await createPinUser({name:myName||ROLES[myRole],role:myRole,branches:null});showCode(myName||'Владелец',pin);await loadUsers();renderAccess()}catch(err){msg('uMsg',authErr(err),'bad')}e.target.disabled=false});
+
+/* ---------- выборка за период (рейтинг, нарушители) ---------- */
+const rangeCache=new Map();
+async function loadRange(from,to){const key=from+'|'+to;if(rangeCache.has(key))return rangeCache.get(key);
+  let all=[];for(let off=0;;off+=1000){let q=sb.from('entries').select('emp_id,emp_name,position,branch_id,code,name,total,repeat_no,date').order('date',{ascending:true}).range(off,off+999);if(from)q=q.gte('date',from);if(to)q=q.lte('date',to);const{data,error}=await q;if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break}
+  all=all.map(e=>({...e,total:+e.total}));rangeCache.set(key,all);setTimeout(()=>rangeCache.delete(key),60000);return all}
+const GRADES=[[90,'отлично','#17784a','#dcf2e6'],[80,'хорошо','#3f6fd1','#e3ebfb'],[70,'средне','#8f5700','#faeac8'],[55,'плохо','#b45309','#fde3c8'],[-1,'критично','#b02a22','#fadedb']];
+const gradeOf=sc=>{const g=GRADES.find(x=>sc>=x[0]);return{t:g[1],c:g[2],bg:g[3]}};
+const AVC=['#ffc800','#7aa2f0','#e079b4','#5fd391','#f0b64e','#4cc2cd','#d8a070','#b9b6a6'];
+const avOf=name=>{const p=String(name||'?').trim().split(/\s+/);const ini=((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase();let hsh=0;for(const ch of String(name))hsh=(hsh*31+ch.charCodeAt(0))>>>0;return h('span',{class:'av',style:'background:'+AVC[hsh%AVC.length],text:ini})};
+const scFmt=x=>(Math.round(x*10)/10).toLocaleString('ru-RU');
+function perRange(){const v=$('rPer').value;const r=monthRange();if(v==='all')return{from:null,to:r.end,label:'за всё время'};const n=+v;const[y,m]=month.split('-').map(Number);const st=new Date(y,m-n,1);return{from:iso(st),to:r.end,label:n===1?'за '+monthName(month):'за '+n+' мес. по '+monthName(month)}}
+async function loadRating(){$('rList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));const pr=perRange();try{renderRating(await loadRange(pr.from,pr.to),pr)}catch(e){$('rList').replaceChildren(h('p',{class:'muted',text:errText(e)}))}}
+function renderRating(ents,pr){const k=gcfg.rating_k;const q=$('rSearch').value.trim().toLowerCase();
+  $('rTitle').textContent='Рейтинг сотрудников '+pr.label+(curBranch?' · '+brName(curBranch):'');
+  $('rHow').textContent='Каждый сотрудник начинает со 100. За каждый балл нарушений за период снимается '+num(k)+' (настраивается в «Настройках»). Оценки: 90–100 отлично, 80–89,9 хорошо, 70–79,9 средне, 55–69,9 плохо, меньше 55 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
+  const map=new Map();for(const e of visEmps().filter(e=>e.active))map.set(e.id,{e,p:0,n:0,r:0});
+  for(const x of ents){if(!inBranch(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);if(!emp)continue;m={e:emp,p:0,n:0,r:0};map.set(x.emp_id,m)}m.p+=x.total;m.n++;if((x.repeat_no||1)>1)m.r++}
+  let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,100-m.p*k))})).sort((a,b)=>b.sc-a.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
+  const avg=L.length?L.reduce((s,x)=>s+x.sc,0)/L.length:0;const clean=L.filter(x=>!x.n).length;
+  $('rKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Средняя оценка'}),h('b',{},scFmt(avg),h('i',{text:' / 100'})),h('div',{class:'kb'},h('u',{style:'width:'+avg.toFixed(0)+'%'}))),h('div',{class:'kpi'},h('span',{text:'Без нарушений'}),h('b',{},String(clean),h('i',{text:' из '+L.length}))),h('div',{class:'kpi bad'},h('span',{text:'Критично'}),h('b',{text:String(L.filter(x=>x.sc<55).length)})));
+  const ranked=L.map((x,i)=>({...x,rank:i+1}));const shown=ranked.filter(x=>!q||x.e.name.toLowerCase().includes(q));
+  if(!shown.length){$('rList').replaceChildren(h('p',{class:'muted',text:'Сотрудников нет.'}));return}
+  const mx=Math.max(1,...shown.map(x=>x.n));const showBr=!curBranch&&branches.length>1;
+  $('rList').replaceChildren(tbl(['№','Сотрудник','Оценка',...(showBr?['Филиал']:[]),'Нарушений','Баллов','Повторов'],shown.map(x=>{const g=gradeOf(x.sc);
+    return h('tr',{},h('td',{class:'c'},h('span',{class:'rk'+(x.rank<=3?' r'+x.rank:''),text:String(x.rank)})),h('td',{},h('span',{class:'nm'},avOf(x.e.name),h('span',{},h('b',{text:x.e.name}),h('span',{class:'sm',text:x.e.position||''})))),
+      h('td',{style:'white-space:nowrap'},h('span',{class:'ring',style:'--p:'+x.sc.toFixed(1)+';--c:'+g.c},h('i',{text:scFmt(x.sc)})),h('span',{class:'pill',style:'background:'+g.bg+';color:'+g.c,text:g.t})),
+      ...(showBr?[h('td',{text:brName(x.e.branch_id)})]:[]),h('td',{class:'n',style:x.n?'background:linear-gradient(90deg,var(--bad-soft) '+(x.n/mx*100).toFixed(0)+'%,transparent 0)':null,text:x.n?String(x.n):'–'}),h('td',{class:'n',text:x.p?num(x.p):'–'}),h('td',{class:'n',text:x.r?String(x.r):'–'}))}),(showBr?[4,5,6]:[3,4,5])),h('p',{class:'sub',style:'margin:10px 0 0',text:'Красная полоса — число нарушений относительно других сотрудников в списке.'}))}
+['rPer'].forEach(i=>$(i).addEventListener('change',loadRating));$('rSearch').addEventListener('input',loadRating);
+
+let violRows=[];
+async function loadViolators(){if(!$('vFrom').value){$('vFrom').value=monthRange().from;$('vTo').value=monthRange().end}
+  branchOptions($('vBranch'),{all:limited()?'Все мои филиалы':'Все филиалы',cur:$('vBranch').dataset.init?$('vBranch').value:curBranch,list:myBrList()});$('vBranch').dataset.init='1';$('vBranch').closest('label').classList.toggle('hide',myBrList().length<2&&limited());
+  $('vList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));try{renderViolators(await loadRange($('vFrom').value,$('vTo').value))}catch(e){$('vList').replaceChildren(h('p',{class:'muted',text:errText(e)}))}}
+function renderViolators(ents){const bsel=$('vBranch').value;const inB=x=>bsel?x.branch_id===bsel:(!limited()||myBranches.includes(x.branch_id));
+  const map=new Map();for(const x of ents){if(!inB(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);m={id:x.emp_id,name:emp?emp.name:x.emp_name,position:emp?emp.position:x.position,branch_id:emp?emp.branch_id:x.branch_id,p:0,n:0,r:0,s:0,last:'',codes:new Map(),items:[]};map.set(x.emp_id,m)}
+    m.p+=x.total;m.n++;if((x.repeat_no||1)>1)m.r++;if(byCode(x.code)?.severe)m.s++;if(x.date>m.last)m.last=x.date;m.codes.set(x.code,(m.codes.get(x.code)||0)+1);m.items.push(x)}
+  let L=[...map.values()];if($('vRepOnly').checked)L=L.filter(x=>x.r>0);
+  const key=$('vSort').value;L.sort((a,b)=>key==='n'?b.n-a.n||b.p-a.p:key==='r'?b.r-a.r||b.p-a.p:key==='s'?b.s-a.s||b.p-a.p:key==='d'?b.last.localeCompare(a.last):b.p-a.p||b.n-a.n);violRows=L;
+  const tot=L.reduce((s,x)=>s+x.p,0);
+  $('vKpi').replaceChildren(h('div',{class:'kpi bad'},h('span',{text:'Нарушителей'}),h('b',{text:String(L.length)})),h('div',{class:'kpi'},h('span',{text:'Баллов'}),h('b',{text:num(tot)})),h('div',{class:'kpi'},h('span',{text:'Нарушений'}),h('b',{text:String(L.reduce((s,x)=>s+x.n,0))})),h('div',{class:'kpi'},h('span',{text:'Повторных'}),h('b',{text:String(L.reduce((s,x)=>s+x.r,0))})));
+  if(!L.length){$('vList').replaceChildren(h('p',{class:'muted',text:'За выбранный период нарушений нет.'}));return}
+  const mx=Math.max(1,...L.map(x=>x.p));const showBr=!bsel&&branches.length>1;
+  $('vList').replaceChildren(tbl(['№','Сотрудник',...(showBr?['Филиал']:[]),'Баллов','Нарушений','Повторов','Серьёзных','Чаще всего','Последнее'],L.map((x,i)=>{const top=[...x.codes.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
+    return h('tr',{class:x.r?'lv2':''},h('td',{class:'c'},h('span',{class:'rk'+(i<3?' r'+(i+1):''),text:String(i+1)})),
+      h('td',{},h('details',{},h('summary',{},h('b',{text:x.name})),h('div',{class:'sm',style:'margin-top:4px'},x.items.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>h('div',{text:dm(e.date)+' · '+e.code+' '+e.name+((e.repeat_no||1)>1?' (повтор '+e.repeat_no+'-й)':'')+' — '+num(e.total)+' б.'})))),h('span',{class:'sm',text:x.position||''})),
+      ...(showBr?[h('td',{text:brName(x.branch_id)})]:[]),h('td',{class:'n',style:'background:linear-gradient(90deg,var(--bad-soft) '+(x.p/mx*100).toFixed(0)+'%,transparent 0)'},h('b',{text:num(x.p)})),h('td',{class:'n',text:String(x.n)}),
+      h('td',{class:'n'},x.r?h('span',{class:'ctl warn',style:'margin:0',text:String(x.r)}):'–'),h('td',{class:'n'},x.s?h('span',{class:'ctl bad',style:'margin:0',text:String(x.s)}):'–'),
+      h('td',{},top.map(([c,n])=>h('span',{class:'pill',style:'margin:0 4px 4px 0',title:byCode(c)?.name||'',text:c+(n>1?' ×'+n:'')}))),h('td',{style:'white-space:nowrap',text:dm(x.last)}))}),[showBr?3:2,showBr?4:3,showBr?5:4,showBr?6:5]))}
+['vFrom','vTo','vBranch'].forEach(i=>$(i).addEventListener('change',loadViolators));['vSort','vRepOnly'].forEach(i=>$(i).addEventListener('change',()=>loadViolators()));
+$('vCopy').addEventListener('click',async()=>{const lines=[['Сотрудник','Филиал','Должность','Баллов','Нарушений','Повторов','Серьёзных','Последнее'].join('\t'),...violRows.map(x=>[x.name,brName(x.branch_id),x.position||'',x.p,x.n,x.r,x.s,x.last].join('\t'))];
+  try{await navigator.clipboard.writeText(lines.join('\n'));$('vCopyMsg').textContent='Скопировано — вставьте в Excel (Ctrl+V).'}catch{$('vCopyMsg').textContent='Браузер не дал скопировать.'}});
 
 /* ---------- история ---------- */
 const TBL={entries:'Записи',fine_adjust:'Ручной штраф',employees:'Сотрудники',violations:'Справочник',settings:'Настройки',branches:'Филиалы',app_users:'Доступ'};
