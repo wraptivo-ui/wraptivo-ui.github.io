@@ -114,6 +114,7 @@ details summary{cursor:pointer}
 .calc label{width:150px}.calc .res b{font:800 20px Montserrat,var(--font)}
 .combo{position:relative;display:grid;gap:4px;min-width:0}
 .combo>label{display:block}
+tr.brrow{cursor:pointer}tr.brrow:hover td{background:var(--accent-soft)}tr.brrow td:nth-child(2) b::before{content:'▸ ';color:var(--ink2)}tr.brrow.open td:nth-child(2) b::before{content:'▾ '}tr.brdet>td{background:var(--surface2);padding:10px}tr.brdet .codes{display:flex;flex-wrap:wrap;gap:4px}tr.brdet .codes span{font:600 11.5px var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 table.perm td.c,table.perm th.c{text-align:center;width:120px}table.perm input{width:18px;height:18px;accent-color:var(--accent)}tr.secrow td{background:var(--surface2);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink);padding:8px 10px}table.perm tr.grp td{background:var(--surface2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
 .vslot{display:grid;grid-template-columns:1fr 78px;gap:8px;align-items:end;min-width:0}
@@ -174,9 +175,8 @@ td.barc{position:relative}
       <button role="tab" data-t="totals" aria-selected="false">Итоги</button>
       <button role="tab" data-t="rating" aria-selected="false">Рейтинг</button>
       <button role="tab" data-t="violators" aria-selected="false">Нарушители</button>
-      <button role="tab" data-t="staff" aria-selected="false">Сотрудники</button>
+      <button role="tab" data-t="staff" aria-selected="false">Сотрудники и филиалы</button>
       <button role="tab" data-t="catalog" aria-selected="false" id="catalogTab">Справочник</button>
-      <button role="tab" data-t="settings" aria-selected="false" id="settingsTab">Настройки</button>
       <button role="tab" data-t="access" aria-selected="false" class="hide" id="accessTab">Доступ</button>
       <button role="tab" data-t="history" aria-selected="false" class="hide" id="historyTab">История</button>
     </nav>
@@ -244,6 +244,11 @@ td.barc{position:relative}
       <div class="kpis" id="rKpi"></div>
       <div id="rList"></div>
     </div>
+    <div class="card hide" id="rbCard">
+      <h2 id="rbTitle">Рейтинг филиалов</h2>
+      <p class="sub" style="margin:0 0 12px">Оценка филиала — средняя оценка его работающих сотрудников за период, включая тех, у кого нарушений нет: 0 — отлично, 100 — хуже всего. Нажмите на филиал, чтобы увидеть нарушителей, их коды и сумму штрафа.</p>
+      <div id="rbList"></div>
+    </div>
   </section>
 
   <section id="violators" class="view hide">
@@ -263,6 +268,11 @@ td.barc{position:relative}
   </section>
 
   <section id="staff" class="view hide">
+    <div class="card" id="brCard">
+      <h2>Филиалы</h2>
+      <form id="brForm" class="bar" style="margin-bottom:12px"><label style="flex:1;max-width:320px">Название филиала<input id="brName" required></label><button class="btn" type="submit">Добавить филиал</button></form>
+      <div id="brList"></div><div id="brMsg"></div>
+    </div>
     <form class="card" id="empForm">
       <h2>Добавить сотрудника</h2>
       <div class="fgrid">
@@ -296,9 +306,6 @@ td.barc{position:relative}
       <p class="sub" id="cNote" style="margin:0 0 12px"></p>
       <div id="cList"></div>
     </div>
-  </section>
-
-  <section id="settings" class="view hide">
     <form class="card" id="sForm">
       <h2>Пороги штрафа за месяц</h2>
       <details class="hint"><summary>Как считается</summary><p class="sub" style="margin:6px 0 0">Баллы сотрудника за месяц сравниваются с порогами. Штраф = сумма порога + доплата за каждый балл сверх начала порога. Пример: порог «от 100 баллов — 1 000 000 сум» значит, что сотрудник, набравший 100 баллов и больше, получает штраф 1 000 000. Для линейного расчёта оставьте один порог от 0 с доплатой 10 000 за балл. К удержанию идёт меньшее из штрафа и лимита от зарплаты.</p></details>
@@ -331,12 +338,8 @@ td.barc{position:relative}
       <div id="sMsg"></div>
       <p class="sub" style="margin:12px 0 0">Трудовой кодекс Узбекистана: взыскания — выговор, штраф (до 30% среднемесячной зарплаты, до 50% если это есть в правилах распорядка) и увольнение. До взыскания — письменная объяснительная; за один проступок — одно взыскание, не позднее месяца со дня обнаружения.</p>
     </form>
-    <div class="card" id="brCard">
-      <h2>Филиалы</h2>
-      <form id="brForm" class="bar" style="margin-bottom:12px"><label style="flex:1;max-width:320px">Название филиала<input id="brName" required></label><button class="btn" type="submit">Добавить филиал</button></form>
-      <div id="brList"></div><div id="brMsg"></div>
-    </div>
   </section>
+
 
   <section id="access" class="view hide">
     <form class="card" id="uForm">
@@ -402,7 +405,7 @@ let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPE
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();
-const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит «Настройки»'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»']]],
+const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит пороги штрафа и настройки (в «Справочнике»)'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»']]],
  ['Журнал и штрафы',[['write_entries','Записывает нарушения'],['del_own','Удаляет свои записи'],['del_any','Удаляет любые записи'],['edit_fines','Меняет сумму штрафа вручную']]],
  ['Данные',[['edit_staff','Добавляет и меняет сотрудников'],['edit_catalog','Меняет справочник нарушений'],['edit_settings','Меняет настройки, пороги и филиалы'],['all_branches','Видит все филиалы (без ограничения)']]],
  ['Доступ',[['users_staff','Управляет управляющими и «Просмотр»'],['users_admins','Управляет админами']]]];
@@ -427,9 +430,9 @@ tick();setInterval(tick,15000);
 
 /* ---------- вкладки ---------- */
 const tabs=[...document.querySelectorAll('#tabs button')];
-const SECTIONS=['journal','totals','rating','violators','staff','catalog','settings','access','history'];
+const SECTIONS=['journal','totals','rating','violators','staff','catalog','access','history'];
 function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can('tab_'+b.dataset.t))}
-function showTab(t){if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
+function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -666,7 +669,7 @@ $('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=norm
 
 /* ---------- настройки ---------- */
 let sDraft=null,sDirty=false;
-function renderSettings(){const tSel=$('sTarget'),cur=tSel.value;tSel.replaceChildren(h('option',{value:'',text:'Общие (для всех филиалов)'}),...branches.map(b=>h('option',{value:b.id,text:'Филиал: '+b.name})));tSel.value=branches.some(b=>b.id===cur)?cur:'';if(!sDirty)loadDraft();$('brCard').classList.toggle('hide',!isEditor())}
+function renderSettings(){$('sForm').classList.toggle('hide',!can('tab_settings'));const tSel=$('sTarget'),cur=tSel.value;tSel.replaceChildren(h('option',{value:'',text:'Общие (для всех филиалов)'}),...branches.map(b=>h('option',{value:b.id,text:'Филиал: '+b.name})));tSel.value=branches.some(b=>b.id===cur)?cur:'';if(!sDirty)loadDraft();$('brCard').classList.toggle('hide',!isEditor())}
 function loadDraft(){const bid=$('sTarget').value;const b=branches.find(x=>x.id===bid);$('sOwnWrap').classList.toggle('hide',!bid);
   if(bid){$('sOwn').checked=!!b?.settings;$('sTargetNote').textContent=b?.settings?'У филиала свои пороги — общие на него не действуют.':'Филиал работает по общим настройкам. Отметьте галочку, чтобы задать свои.'}else $('sTargetNote').textContent=branches.length?'Действуют для всех филиалов, у которых нет своих настроек.':'';
   const src=bid&&b?.settings?{...gcfg,...b.settings}:gcfg;sDraft=JSON.parse(JSON.stringify({cap_pct:src.cap_pct,level_window:src.level_window,level_days:src.level_days,repeat:{...DEF_REPEAT,...(src.repeat||{})},scale:sortedScale(src)}));sDirty=false;drawDraft()}
@@ -759,12 +762,13 @@ function perRange(){const v=$('rPer').value;const r=monthRange();if(v==='all')re
 async function loadRating(){$('rList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));const pr=perRange();try{renderRating(await loadRange(pr.from,pr.to),pr)}catch(e){$('rList').replaceChildren(h('p',{class:'muted',text:errText(e)}))}}
 function renderRating(ents,pr){const k=gcfg.rating_k;const q=$('rSearch').value.trim().toLowerCase();
   $('rTitle').textContent='Рейтинг сотрудников '+pr.label+(curBranch?' · '+brName(curBranch):'');
-  $('rHow').textContent='Каждый сотрудник начинает с 0 — это лучший результат. За каждый балл нарушений за период прибавляется '+num(k)+' (настраивается в «Настройках»), максимум 100 — хуже всего. Оценки: 0–10 отлично, 10,1–20 хорошо, 20,1–30 средне, 30,1–45 плохо, больше 45 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
+  $('rHow').textContent='Каждый сотрудник начинает с 0 — это лучший результат. За каждый балл нарушений за период прибавляется '+num(k)+' (настраивается в «Справочнике» → «Рейтинг сотрудников»), максимум 100 — хуже всего. Оценки: 0–10 отлично, 10,1–20 хорошо, 20,1–30 средне, 30,1–45 плохо, больше 45 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
   const map=new Map();for(const e of visEmps().filter(e=>e.active))map.set(e.id,{e,p:0,n:0,r:0});
   for(const x of ents){if(!inBranch(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);if(!emp)continue;m={e:emp,p:0,n:0,r:0};map.set(x.emp_id,m)}m.p+=x.total;m.n++;if((x.repeat_no||1)>1)m.r++}
   let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,m.p*k))})).sort((a,b)=>a.sc-b.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
   const avg=L.length?L.reduce((s,x)=>s+x.sc,0)/L.length:0;const clean=L.filter(x=>!x.n).length;
   $('rKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Средняя оценка'}),h('b',{},scFmt(avg),h('i',{text:' / 100'})),h('div',{class:'kb'},h('u',{style:'width:'+avg.toFixed(0)+'%'}))),h('div',{class:'kpi'},h('span',{text:'Без нарушений'}),h('b',{},String(clean),h('i',{text:' из '+L.length}))),h('div',{class:'kpi bad'},h('span',{text:'Критично'}),h('b',{text:String(L.filter(x=>x.sc>45).length)})));
+  renderBranchRating(L,ents,pr);
   const ranked=L.map((x,i)=>({...x,rank:i+1}));const shown=ranked.filter(x=>!q||x.e.name.toLowerCase().includes(q));
   if(!shown.length){$('rList').replaceChildren(h('p',{class:'muted',text:'Сотрудников нет.'}));return}
   const mx=Math.max(1,...shown.map(x=>x.n));const showBr=!curBranch&&branches.length>1;
@@ -772,6 +776,32 @@ function renderRating(ents,pr){const k=gcfg.rating_k;const q=$('rSearch').value.
     return h('tr',{},h('td',{class:'c'},h('span',{class:'rk'+(x.rank<=3?' r'+x.rank:''),text:String(x.rank)})),h('td',{},h('span',{class:'nm'},avOf(x.e.name),h('span',{},h('b',{text:x.e.name}),h('span',{class:'sm',text:x.e.position||''})))),
       h('td',{style:'white-space:nowrap'},h('span',{class:'ring',style:'--p:'+x.sc.toFixed(1)+';--c:'+g.c},h('i',{text:scFmt(x.sc)})),h('span',{class:'pill',style:'background:'+g.bg+';color:'+g.c,text:g.t})),
       ...(showBr?[h('td',{text:brName(x.e.branch_id)})]:[]),h('td',{class:'n',style:x.n?'background:linear-gradient(90deg,var(--bad-soft) '+(x.n/mx*100).toFixed(0)+'%,transparent 0)':null,text:x.n?String(x.n):'–'}),h('td',{class:'n',text:x.p?num(x.p):'–'}),h('td',{class:'n',text:x.r?String(x.r):'–'}))}),(showBr?[4,5,6]:[3,4,5])),h('p',{class:'sub',style:'margin:10px 0 0',text:'Красная полоса — число нарушений относительно других сотрудников в списке.'}))}
+// штраф сотрудника за период: по каждому месяцу отдельно (пороги месячные), с лимитом от зарплаты; за выбранный месяц учитывается ручная сумма
+function fineForPeriod(emp,list){const byM=new Map();for(const x of list){const m=x.date.slice(0,7);byM.set(m,(byM.get(m)||0)+x.total)}
+  let sum=0;for(const [m,p] of byM){const c=cfgFor(emp.branch_id);const f=fineOf(p,c);const cap=emp.salary&&c.cap_pct<100?emp.salary*c.cap_pct/100:null;let v=cap==null?f:Math.min(f,cap);if(m===month){const adj=adjusts.find(a=>a.emp_id===emp.id);if(adj)v=adj.amount}sum+=v}return sum}
+let rbOpen=new Set();
+function renderBranchRating(L,ents,pr){const card=$('rbCard');const list=myBrList().filter(b=>!curBranch||b.id===curBranch);
+  if(!branches.length){card.classList.add('hide');return}card.classList.remove('hide');
+  $('rbTitle').textContent='Рейтинг филиалов '+pr.label;
+  const groups=[...list.map(b=>({id:b.id,name:b.name})),...(!curBranch&&L.some(x=>!x.e.branch_id)?[{id:null,name:'Без филиала'}]:[])];
+  const byEmp=new Map();for(const x of ents){if(!inBranch(x))continue;if(!byEmp.has(x.emp_id))byEmp.set(x.emp_id,[]);byEmp.get(x.emp_id).push(x)}
+  const rows=groups.map(g=>{const ppl=L.filter(x=>(x.e.branch_id||null)===g.id);const sc=ppl.length?ppl.reduce((a,x)=>a+x.sc,0)/ppl.length:0;
+    const viol=ppl.filter(x=>x.n).map(x=>{const its=byEmp.get(x.e.id)||[];const codes=new Map();for(const it of its)codes.set(it.code,(codes.get(it.code)||0)+1);return{...x,codes:[...codes].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ru',{numeric:true})),fine:fineForPeriod(x.e,its)}}).sort((a,b)=>b.p-a.p||b.n-a.n);
+    return{...g,sc,ppl:ppl.length,viol,n:viol.reduce((a,x)=>a+x.n,0),p:viol.reduce((a,x)=>a+x.p,0),r:viol.reduce((a,x)=>a+x.r,0),fine:viol.reduce((a,x)=>a+x.fine,0)}}).sort((a,b)=>a.sc-b.sc||a.n-b.n||a.name.localeCompare(b.name,'ru'));
+  const tb=[];rows.forEach((b,i)=>{const g=gradeOf(b.sc);const key=String(b.id);const open=rbOpen.has(key);
+    const tr=h('tr',{class:'brrow'+(open?' open':''),tabindex:'0',role:'button','aria-expanded':String(open),onclick:()=>{open?rbOpen.delete(key):rbOpen.add(key);renderBranchRating(L,ents,pr)},onkeydown:ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.currentTarget.click()}}},
+      h('td',{class:'c'},h('span',{class:'rk'+(i<3?' r'+(i+1):''),text:String(i+1)})),h('td',{},h('b',{text:b.name})),
+      h('td',{style:'white-space:nowrap'},h('span',{class:'ring',style:'--p:'+b.sc.toFixed(1)+';--c:'+g.c},h('i',{text:scFmt(b.sc)})),h('span',{class:'pill',style:'background:'+g.bg+';color:'+g.c,text:g.t})),
+      h('td',{class:'n',text:String(b.ppl)}),h('td',{class:'n',text:b.viol.length?String(b.viol.length):'–'}),h('td',{class:'n',text:b.n?String(b.n):'–'}),h('td',{class:'n',text:b.p?num(b.p):'–'}),h('td',{class:'n',text:b.r?String(b.r):'–'}),h('td',{class:'n'},b.fine?h('b',{text:money(b.fine)}):'–'));
+    tb.push(tr);
+    if(open)tb.push(h('tr',{class:'brdet'},h('td',{colspan:'9'},b.viol.length?tbl(['Сотрудник','Оценка','Нарушений','Баллов','Повторов','Коды нарушений','Штраф'],b.viol.map(x=>{const gg=gradeOf(x.sc);return h('tr',{},
+      h('td',{},h('span',{class:'nm'},avOf(x.e.name),h('span',{},h('b',{text:x.e.name}),h('span',{class:'sm',text:x.e.position||''})))),
+      h('td',{},h('span',{class:'pill',style:'background:'+gg.bg+';color:'+gg.c,text:scFmt(x.sc)+' · '+gg.t})),
+      h('td',{class:'n',text:String(x.n)}),h('td',{class:'n',text:num(x.p)}),h('td',{class:'n',text:x.r?String(x.r):'–'}),
+      h('td',{},h('div',{class:'codes'},x.codes.map(([c,k])=>h('span',{title:byCode(c)?.name||'',text:c+(k>1?' ×'+k:'')})))),
+      h('td',{class:'n'},x.fine?h('b',{text:money(x.fine)}):'–'))}),[2,3,4,6]):h('p',{class:'muted',text:'Нарушений за период нет.'})))) });
+  $('rbList').replaceChildren(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['№','Филиал','Оценка','Сотрудников','Нарушителей','Нарушений','Баллов','Повторов','Штраф'].map((t,i)=>h('th',{class:i>=3?'n':(i===0?'c':null),text:t})))),h('tbody',{},tb))),
+    h('p',{class:'sub',style:'margin:10px 0 0',text:'Штраф считается по каждому месяцу отдельно (пороги месячные) с учётом лимита от зарплаты; за выбранный месяц — с учётом суммы, изменённой вручную.'}))}
 ['rPer'].forEach(i=>$(i).addEventListener('change',loadRating));$('rSearch').addEventListener('input',loadRating);
 
 let violRows=[];
