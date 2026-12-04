@@ -283,6 +283,7 @@ td.barc{position:relative}
         <label>Должность<input id="ePos" list="posList" placeholder="Кассир"><datalist id="posList"><option value="Кассир"><option value="Продавец-консультант"><option value="Менеджер"><option value="Кладовщик"><option value="Бариста"></datalist></label>
         <label>Филиал<select id="eBranch"></select></label>
         <label>Зарплата в месяц, сум<input id="eSal" type="number" min="0" step="10000" placeholder="5000000"></label>
+        <label>Принят с (необязательно)<input id="eHired" type="date"></label>
       </div>
       <div class="actions"><button class="btn" type="submit">Добавить</button></div>
       <div id="eMsg"></div>
@@ -418,7 +419,7 @@ const DEF_REPEAT={enabled:true,days:30,mults:[1,1.5,2]};
 let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1,fine_mode:'rate',rate:10000,max_fine:1000000,code_rules:{sequence:true}};
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
-$('month').value=month;$('fDate').value=today();
+$('month').value=month;$('fDate').value=today();$('fDate').max=today();
 const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит пороги штрафа и настройки (в «Справочнике»)'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»']]],
  ['Журнал и штрафы',[['write_entries','Записывает нарушения'],['del_own','Удаляет свои записи'],['del_any','Удаляет любые записи'],['edit_fines','Меняет сумму штрафа вручную']]],
  ['Данные',[['edit_staff','Добавляет и меняет сотрудников'],['edit_catalog','Меняет справочник нарушений'],['edit_settings','Меняет настройки, пороги и филиалы'],['all_branches','Видит все филиалы (без ограничения)']]],
@@ -434,7 +435,7 @@ const myBrList=()=>limited()?branches.filter(b=>myBranches.includes(b.id)):branc
 
 function status(t){$('status').textContent=t}
 function msg(box,t,kind){const b=$(box);b.replaceChildren(t?h('div',{class:'banner'+(kind?' '+kind:''),text:t}):'');if(kind==='ok')setTimeout(()=>{if(b.textContent===t)b.replaceChildren()},4000)}
-function errText(e){const m=(e&&(e.message||e.error_description))||'';if(/duplicate|unique/i.test(m))return 'Такая запись уже есть.';if(/row-level|permission|policy/i.test(m))return 'Нет прав на это действие.';if(/foreign key/i.test(m))return 'Нельзя удалить: есть связанные записи.';return 'Ошибка: '+(m||'не удалось сохранить')}
+function errText(e){const m=(e&&(e.message||e.error_description))||'';if(e&&e.code==='P0001'&&m)return m;if(/employees_period_chk/.test(m))return 'Дата увольнения раньше даты приёма.';if(/duplicate|unique/i.test(m))return 'Такая запись уже есть.';if(/row-level|permission|policy/i.test(m))return 'Нет прав на это действие.';if(/foreign key/i.test(m))return 'Нельзя удалить: есть связанные записи.';return 'Ошибка: '+(m||'не удалось сохранить')}
 
 /* ---------- логотип The MART и часы ---------- */
 function setLogo(b64){if(!b64)return;for(const im of document.querySelectorAll('[data-logo]')){im.src='data:image/png;base64,'+b64;im.classList.remove('hide')}for(const m of document.querySelectorAll('[data-mark]'))m.classList.add('hide')}
@@ -525,7 +526,14 @@ function branchOptions(sel,{all,none,cur,list}){const L=list||branches;sel.repla
 function renderBranchSelect(){const L=myBrList();const w=$('branchWrap');if(!L.length||(limited()&&L.length===1)){w.classList.add('hide');return}w.classList.remove('hide');branchOptions($('branch'),{all:limited()?'Все мои филиалы':'Все филиалы',cur:curBranch,list:L})}
 
 /* ---------- журнал ---------- */
-function renderEmpSelect(){const s=$('fEmp'),cur=s.value;const list=visEmps().filter(e=>e.active);
+// работал ли сотрудник в эту дату (принят / уволен) и не в будущем ли дата
+function dateCheck(emp,date){if(!date)return 'Укажите дату.';if(date>today())return 'Дата '+dm(date)+' ещё не наступила — нарушение не может быть в будущем.';
+  if(emp.hired_on&&date<emp.hired_on)return emp.name+' принят '+dmy(emp.hired_on)+', а дата нарушения '+dmy(date)+' — в эту дату он ещё не работал.';
+  if(emp.fired_on&&date>emp.fired_on)return emp.name+' уволен '+dmy(emp.fired_on)+', а дата нарушения '+dmy(date)+' — в эту дату он уже не работал.';
+  if(!emp.active&&!emp.fired_on)return emp.name+' отмечен как уволенный — укажите дату увольнения в «Сотрудниках».';return ''}
+const dmy=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):'';
+const workedOn=(e,date)=>!dateCheck(e,date||today());
+function renderEmpSelect(){const s=$('fEmp'),cur=s.value;const fd=$('fDate').value||today();const list=visEmps().filter(e=>(e.active||e.fired_on)&&workedOn(e,fd<=today()?fd:today()));
   const opt=e=>h('option',{value:e.id,text:e.name+(e.position?' — '+e.position:'')});
   const groups=!curBranch&&branches.length?[...myBrList().map(b=>[b.name,list.filter(e=>e.branch_id===b.id)]),['Без филиала',list.filter(e=>!e.branch_id)]].filter(g=>g[1].length):null;
   s.replaceChildren(h('option',{value:'',text:list.length?'— выберите —':'Сотрудников пока нет'}),...(groups?groups.map(([n,arr])=>h('optgroup',{label:n},arr.map(opt))):list.map(opt)));s.value=cur}
@@ -568,12 +576,12 @@ async function updPreview(){const emp=empById($('fEmp').value),date=$('fDate').v
   const sum=list.reduce((a,x)=>a+x.v.points*x.q*x.rp.mult,0);const parts=[];
   for(const x of list)parts.push(h('span',{class:'ctl',text:x.v.code+' '+num(x.v.points*x.q*x.rp.mult)+' б.'}),x.rp.no>1?h('span',{class:'ctl warn',text:repTxt(x.rp.no,x.rp.mult)}):'',x.v.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'');
   $('fPrev').replaceChildren(list.length>1?'Итого: ':list[0].v.name+': ',h('b',{text:num(sum)+' б.'}),...(list.length>1?parts:parts.slice(1)))}
-['fEmp','fDate'].forEach(i=>$(i).addEventListener('change',updPreview));
+['fEmp','fDate'].forEach(i=>$(i).addEventListener('change',updPreview));$('fDate').addEventListener('change',()=>{renderEmpSelect();updPreview()});
 const byMe=()=>myName||ROLES[myRole]||'';
 const entryRow=(date,emp,v,qty,by,com,rp={no:1,mult:1})=>({date,emp_id:emp.id,emp_name:emp.name,position:emp.position||'',branch_id:emp.branch_id||null,code:v.code,name:v.name,points:v.points,qty,repeat_no:rp.no,mult:rp.mult,total:Math.round(v.points*qty*rp.mult*10)/10,by_name:by||'',comment:com||''});
 $('entryForm').addEventListener('submit',async e=>{e.preventDefault();
   const emp=empById($('fEmp').value),date=$('fDate').value,{out,bad}=formItems();
-  if(!emp)return msg('fMsg','Выберите сотрудника.');if(bad.length)return msg('fMsg','Нарушение '+bad.join(', ')+' не найдено в справочнике — выберите из списка.');if(!out.length)return msg('fMsg','Выберите нарушение.');
+  if(!emp)return msg('fMsg','Выберите сотрудника.');{const dc=dateCheck(emp,date);if(dc)return msg('fMsg',dc,'bad')}if(bad.length)return msg('fMsg','Нарушение '+bad.join(', ')+' не найдено в справочнике — выберите из списка.');if(!out.length)return msg('fMsg','Выберите нарушение.');
   const btn=e.submitter;btn.disabled=true;const list=await itemsWithRepeats(emp,date,out);
   const rows=list.map(x=>entryRow(date,emp,x.v,x.q,byMe(),$('fCom').value.trim(),x.rp));const{error}=await sb.from('entries').insert(rows);btn.disabled=false;
   if(error)return msg('fMsg',errText(error),'bad');
@@ -586,7 +594,7 @@ function parseDate(s){const m=s.trim().match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}
 $('bulkCheck').addEventListener('click',()=>{bulkRows=[];const out=[];
   for(const [i,line] of $('bulk').value.split('\n').entries()){if(!line.trim())continue;const parts=line.replace(/^#н\s*/i,'').split('|').map(s=>s.trim());let date=$('fDate').value;const d=(byCode(parts[0])&&!byCode(parts[1]||''))?null:parseDate(parts[0]);if(d){date=d;parts.shift()}
     const [code,name,qty,...rest]=parts;const v=code&&byCode(code),emp=name&&findEmp(name);const q=Math.max(1,Math.round(+qty||1));let err='';
-    if(!v)err='код «'+(code||'')+'» не найден';else if(!emp)err='сотрудник «'+(name||'')+'» не найден';
+    if(!v)err='код «'+(code||'')+'» не найден';else if(!emp)err='сотрудник «'+(name||'')+'» не найден';else{const dc=dateCheck(emp,date);if(dc)err=dc}
     out.push({i:i+1,err,date,v,emp,q});if(!err)bulkRows.push({date,v,emp,q,com:rest.join(' | ')})}
   const bad=out.filter(r=>r.err).length;
   $('bulkOut').replaceChildren(h('p',{class:'sub',style:'margin:12px 0 8px',text:'Готово к записи: '+bulkRows.length+(bad?', с ошибками: '+bad:'')}),
@@ -609,7 +617,7 @@ function renderJournal(){$('entryForm').classList.toggle('hide',!canWrite());$('
     h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:num(e.total)}),h('td',{text:e.comment||''}),
     h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},canWrite()?h('button',{class:'mini',type:'button',title:'Записать то же нарушение ещё раз на дату из формы',text:'Ещё раз',onclick:ev=>againEntry(e,ev.target)}):'',(can('del_any')||(can('del_own')&&e.created_by===me.id))?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}):'')))),[3,4]))}
 async function againEntry(e,btn){const emp=empById(e.emp_id),v=byCode(e.code);if(!emp||!v){msg('fMsg','Сотрудник или нарушение больше не найдены.','bad');return}
-  btn.disabled=true;const date=$('fDate').value||today();const rp=await repeatInfo(emp,v,date);const row=entryRow(date,emp,v,e.qty||1,byMe(),e.comment||'',rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
+  const date=$('fDate').value||today();{const dc=dateCheck(emp,date);if(dc){msg('fMsg',dc,'bad');return}}btn.disabled=true;const rp=await repeatInfo(emp,v,date);const row=entryRow(date,emp,v,e.qty||1,byMe(),e.comment||'',rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
   if(error){msg('fMsg',errText(error),'bad');return}msg('fMsg','Записано ещё раз: '+emp.name+' — '+v.code+', '+num(row.total)+' б.'+(rp.no>1?' ('+repTxt(rp.no,rp.mult)+')':''),'ok');refreshEntries()}
 $('jSearch').addEventListener('input',renderJournal);
 
@@ -658,12 +666,13 @@ function renderStaff(){renderOcr();const ed=can('edit_staff');$('empForm').class
   const save=async(e,k,v,el,old)=>{const{error}=await sb.from('employees').update({[k]:v}).eq('id',e.id);if(error){el.value=old??'';el.title=errText(error);el.style.borderColor='var(--bad)';return false}e[k]=v;renderEmpSelect();return true};
   const field=(e,k,type)=>{if(!ed)return document.createTextNode(k==='salary'?(e.salary?money(e.salary):'—'):(e[k]||''));const i=h('input',{type,value:e[k]??'','aria-label':k});i.addEventListener('change',()=>{const v=type==='number'?(+i.value||0):i.value.trim().replace(/\s+/g,' ');if(v!==e[k])save(e,k,v,i,e[k])});return i};
   const brSel=e=>{if(!ed)return document.createTextNode(brName(e.branch_id));const s=h('select',{'aria-label':'Филиал'});branchOptions(s,{none:limited()?null:'Без филиала',cur:e.branch_id||'',list:myBrList()});s.addEventListener('change',async()=>{if(await save(e,'branch_id',s.value||null,s,e.branch_id||''))renderStaff()});return s};
-  $('eList').replaceChildren(tbl(['ФИО','Должность','Филиал','Зарплата, сум','Статус'],[...list].sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru')).map(e=>h('tr',{},h('td',{},field(e,'name','text')),h('td',{},field(e,'position','text')),h('td',{},brSel(e)),h('td',{},field(e,'salary','number')),
-    h('td',{},ed?h('button',{class:'mini',type:'button',text:e.active?'Уволен':'Вернуть',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('employees').update({active:!e.active}).eq('id',e.id);if(!error){e.active=!e.active;renderStaff();renderEmpSelect()}else ev.target.disabled=false}}):h('span',{class:'pill',text:e.active?'работает':'уволен'}))))))}
+  const dateF=(e,k)=>{if(!ed)return document.createTextNode(e[k]?dmy(e[k]):'—');const i=h('input',{type:'date',value:e[k]||'',max:today(),'aria-label':k==='hired_on'?'Принят':'Уволен',style:'width:140px'});i.addEventListener('change',()=>{const v=i.value||null;if(v!==(e[k]||null))save(e,k,v,i,e[k])});return i};
+  $('eList').replaceChildren(tbl(['ФИО','Должность','Филиал','Зарплата, сум','Принят','Уволен','Статус'],[...list].sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru')).map(e=>h('tr',{},h('td',{},field(e,'name','text')),h('td',{},field(e,'position','text')),h('td',{},brSel(e)),h('td',{},field(e,'salary','number')),h('td',{},dateF(e,'hired_on')),h('td',{},e.active?h('span',{class:'muted',text:'—'}):dateF(e,'fired_on')),
+    h('td',{},ed?h('button',{class:'mini',type:'button',text:e.active?'Уволить':'Вернуть',title:e.active?'Отметить уволенным сегодняшним числом (дату можно поправить)':'Вернуть на работу',onclick:async ev=>{ev.target.disabled=true;const patch=e.active?{active:false,fired_on:today()}:{active:true,fired_on:null};const{error}=await sb.from('employees').update(patch).eq('id',e.id);if(!error){Object.assign(e,patch);renderStaff();renderEmpSelect()}else{ev.target.disabled=false;msg('eMsg',errText(error),'bad')}}}):h('span',{class:'pill',text:e.active?'работает':'уволен'}))))))}
 $('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('eName').value.trim().replace(/\s+/g,' ');if(!name)return;if(emps.some(x=>norm(x.name)===norm(name)))return msg('eMsg','Такой сотрудник уже есть.');
   const branch_id=$('eBranch').value||null;
-  const{data,error}=await sb.from('employees').insert({name,position:$('ePos').value.trim(),salary:+$('eSal').value||0,branch_id}).select().single();if(error)return msg('eMsg',errText(error),'bad');
-  emps.push({...data,salary:+data.salary});msg('eMsg','Добавлен: '+name,'ok');$('eName').value='';$('ePos').value='';$('eSal').value='';renderStaff();renderEmpSelect()});
+  const{data,error}=await sb.from('employees').insert({name,position:$('ePos').value.trim(),salary:+$('eSal').value||0,branch_id,hired_on:$('eHired').value||null}).select().single();if(error)return msg('eMsg',errText(error),'bad');
+  emps.push({...data,salary:+data.salary});msg('eMsg','Добавлен: '+name,'ok');$('eName').value='';$('ePos').value='';$('eSal').value='';$('eHired').value='';renderStaff();renderEmpSelect()});
 
 
 /* ---------- сотрудники по скриншоту ---------- */
@@ -725,7 +734,7 @@ async function ocrUndo(){const ids=ocrLast.ids.filter(id=>emps.some(e=>e.id===id
   let brDel=false;if(ocrLast.newBranch&&isEditor()){await loadStatic();if(!emps.some(e=>e.branch_id===ocrLast.newBranch)){const{error}=await sb.from('branches').delete().eq('id',ocrLast.newBranch);brDel=!error}}
   const bn=ocrLast.branch?brName(ocrLast.branch):'';ocrLast=busy.size?{...ocrLast,ids:[...busy]}:null;ls.set('ocr_last',ocrLast?JSON.stringify(ocrLast):'');
   await loadStatic();renderAll();ocrClearAll();
-  msg('ocrMsg','Удалено сотрудников: '+del.length+(brDel?', удалён и новый филиал «'+bn+'»':'')+(busy.size?'. Не удалены '+busy.size+' — на них уже есть записи нарушений (удалите сначала записи или отключите сотрудника кнопкой «Уволен»).':'.'),busy.size?'bad':'ok')}
+  msg('ocrMsg','Удалено сотрудников: '+del.length+(brDel?', удалён и новый филиал «'+bn+'»':'')+(busy.size?'. Не удалены '+busy.size+' — на них уже есть записи нарушений (удалите сначала записи или отключите сотрудника кнопкой «Уволить»).':'.'),busy.size?'bad':'ok')}
 $('ocrParse').addEventListener('click',()=>setOcrRows(parseStaffText($('ocrText').value),'текст'));
 $('ocrRow').addEventListener('click',()=>{ocrRows.push({name:'',position:$('ocrAllPos').value||'Продавец',on:true});renderOcr();const ins=$('ocrList').querySelectorAll('input[aria-label="ФИО"]');ins[ins.length-1]?.focus()});
 $('ocrSave').addEventListener('click',async e=>{const pick=ocrRows.filter(r=>r.on&&r.name&&r.name.split(' ').length>=2&&!emps.some(x=>norm(x.name)===norm(r.name)));
@@ -952,14 +961,14 @@ $('vCopy').addEventListener('click',async()=>{const lines=[['Сотрудник'
 
 /* ---------- история ---------- */
 const TBL={entries:'Записи',fine_adjust:'Ручной штраф',employees:'Сотрудники',violations:'Справочник',settings:'Настройки',branches:'Филиалы',app_users:'Доступ',role_perms:'Возможности ролей'};
-const FLD={name:'название',position:'должность',salary:'зарплата',active:'статус',branch_id:'филиал',points:'баллы',severe:'серьёзное',weight:'вес в рейтинге',section:'раздел',code:'код',cap_pct:'лимит, %',level_window:'уровень меры',level_days:'окно, дней',repeat:'повторы',scale:'пороги',settings:'свои настройки',role:'доступ',branches:'филиалы',display_name:'имя',amount:'сумма',note:'причина',date:'дата',qty:'кол-во',total:'баллы',comment:'комментарий',emp_name:'сотрудник'};
+const FLD={name:'название',position:'должность',salary:'зарплата',active:'статус',branch_id:'филиал',points:'баллы',severe:'серьёзное',weight:'вес в рейтинге',section:'раздел',code:'код',cap_pct:'лимит, %',level_window:'уровень меры',level_days:'окно, дней',repeat:'повторы',scale:'пороги',settings:'свои настройки',role:'доступ',branches:'филиалы',display_name:'имя',amount:'сумма',note:'причина',date:'дата',qty:'кол-во',total:'баллы',comment:'комментарий',emp_name:'сотрудник',hired_on:'принят',fired_on:'уволен'};
 const SKIP=new Set(['updated_at','created_at','id','sort','created_by','login_type','email','month','emp_id','mult','repeat_no','source','by_name']);
 const empNameById=id=>emps.find(e=>e.id===id)?.name||'сотрудник';
 function fv(k,v){if(v==null||v==='')return '—';if(typeof v==='boolean')return k==='active'?(v?'работает':'отключён'):(v?'да':'нет');
   if(k==='salary'||k==='amount')return money(v);if(k==='branch_id')return brName(v);if(k==='branches')return Array.isArray(v)&&v.length?v.map(brName).join(', '):'все';if(k==='role')return ROLES[v]||v;
   if(k==='scale')return Array.isArray(v)?v.map(s=>'от '+num(s.from)+' — '+money(s.fine||0)+(s.per_point?' +'+money(s.per_point)+'/б.':'')).join('; '):'';
   if(k==='repeat')return v&&v.enabled?'×'+num(v.mults?.[1]||1)+' / ×'+num(v.mults?.[2]||1)+' за '+v.days+' дн.':'выключены';
-  if(k==='settings')return v?'свои':'общие';if(k==='level_window')return v==='days'?'скользящее окно':'календарный месяц';if(k==='date')return dm(v);return String(v)}
+  if(k==='settings')return v?'свои':'общие';if(k==='level_window')return v==='days'?'скользящее окно':'календарный месяц';if(k==='date')return dm(v);if(k==='hired_on'||k==='fired_on')return dmy(v);return String(v)}
 function describe(r){const o=r.old_data||{},n=r.new_data||{},d=r.action==='delete'?o:n;
   const who=r.tbl==='entries'?d.emp_name+' — '+d.code+' '+d.name+', '+num(+d.total||0)+' б., '+dm(d.date||''):r.tbl==='employees'?d.name:r.tbl==='violations'?d.code+' '+d.name:r.tbl==='branches'?d.name:r.tbl==='app_users'?(d.display_name||d.email)+' ('+(ROLES[d.role]||d.role)+')':r.tbl==='fine_adjust'?empNameById(d.emp_id)+' за '+monthName(d.month||month):r.tbl==='role_perms'?'Роль «'+(ROLES[d.role]||d.role)+'»':'';
   if(r.tbl==='role_perms'&&r.action==='update'){const oc=o.caps||{},nc=n.caps||{},L=Object.fromEntries(CAPS.flatMap(g=>g[1]));const ch=Object.keys({...oc,...nc}).filter(k=>!!oc[k]!==!!nc[k]).map(k=>(L[k]||k)+': '+(nc[k]?'разрешено':'запрещено'));return{a:'Изменено',t:who+': '+(ch.join('; ')||'без видимых изменений')}}
