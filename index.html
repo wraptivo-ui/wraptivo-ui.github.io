@@ -284,6 +284,21 @@ td.barc{position:relative}
       <div class="actions"><button class="btn" type="submit">Добавить</button></div>
       <div id="eMsg"></div>
     </form>
+    <div class="card" id="ocrCard">
+      <h2>Добавить сотрудников по скриншоту</h2>
+      <p class="sub">Загрузите скриншот списка сотрудников (или вставьте его кнопками Ctrl+V). Сайт сам распознает ФИО и должности — проверьте список, исправьте при необходимости, выберите филиал и нажмите «Добавить». Можно вместо скриншота вставить текст списка.</p>
+      <div class="bar" style="margin-bottom:10px;align-items:end">
+        <label class="ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:1px dashed var(--line);border-radius:8px;padding:9px 14px;font-size:13px;color:var(--ink)"><input type="file" id="ocrFile" accept="image/*" multiple style="display:none">📷 Выбрать скриншот</label>
+        <label>Филиал<select id="ocrBranch"></select></label>
+        <label id="ocrNewWrap" class="hide">Название нового филиала<input id="ocrNew" placeholder="Например, Сергели"></label>
+      </div>
+      <details class="hint"><summary>Вставить текст вместо скриншота</summary><textarea id="ocrText" placeholder="Иванов Алексей Петрович — Кассир&#10;Каримова Нилуфар, продавец-консультант" style="margin-top:6px;min-height:80px"></textarea><div class="actions" style="margin-top:6px"><button class="ghost" type="button" id="ocrParse">Разобрать текст</button></div></details>
+      <div id="ocrStatus"></div>
+      <img id="ocrImg" alt="Загруженный скриншот" class="hide" style="max-width:100%;max-height:260px;border:1px solid var(--line);border-radius:8px;margin:10px 0">
+      <div id="ocrList"></div>
+      <div class="actions hide" id="ocrActs"><button class="btn" type="button" id="ocrSave">Добавить выбранных</button><button class="ghost" type="button" id="ocrRow">+ Строка вручную</button></div>
+      <div id="ocrMsg"></div>
+    </div>
     <div class="card"><h2>Сотрудники</h2><p class="sub">Изменения сохраняются, когда выходите из поля. ФИО пишите так же, как их будут писать в Telegram. Зарплата нужна для лимита удержания.</p><div id="eList"></div></div>
   </section>
 
@@ -646,7 +661,7 @@ function holdCell(x){const box=h('div',{});
   show();return box}
 
 /* ---------- сотрудники ---------- */
-function renderStaff(){const ed=can('edit_staff');$('empForm').classList.toggle('hide',!ed);
+function renderStaff(){renderOcr();const ed=can('edit_staff');$('empForm').classList.toggle('hide',!ed);
   branchOptions($('eBranch'),{none:limited()?null:'Без филиала',cur:curBranch||(limited()?myBranches[0]:''),list:myBrList()});
   const list=visEmps();if(!list.length){$('eList').replaceChildren(h('p',{class:'muted',text:'Сотрудников пока нет.'}));return}
   const save=async(e,k,v,el,old)=>{const{error}=await sb.from('employees').update({[k]:v}).eq('id',e.id);if(error){el.value=old??'';el.title=errText(error);el.style.borderColor='var(--bad)';return false}e[k]=v;renderEmpSelect();return true};
@@ -658,6 +673,61 @@ $('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$
   const branch_id=$('eBranch').value||null;
   const{data,error}=await sb.from('employees').insert({name,position:$('ePos').value.trim(),salary:+$('eSal').value||0,branch_id}).select().single();if(error)return msg('eMsg',errText(error),'bad');
   emps.push({...data,salary:+data.salary});msg('eMsg','Добавлен: '+name,'ok');$('eName').value='';$('ePos').value='';$('eSal').value='';renderStaff();renderEmpSelect()});
+
+
+/* ---------- сотрудники по скриншоту ---------- */
+const POS_WORDS=['кассир','продав','консультант','менеджер','управляющ','администратор','админ','директор','заведующ','старш','стажер','стажёр','кладовщ','грузчик','мерчандайзер','бариста','повар','пекарь','уборщ','охран','водитель','бухгалтер','товаровед','оператор','курьер','помощник','супервайзер','логист','техник','сборщик','фасовщ','barista','kassir','sotuvchi','menejer','manager','cashier','seller','admin','omborchi'];
+const HEAD_WORDS=/^(фио|ф\.и\.о\.?|сотрудник[и]?|должность|имя|фамилия|отчество|№|n|no|тел(ефон)?|филиал|список)$/i;
+const cap1=w=>w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():w;
+const isPos=t=>{const l=t.toLowerCase();return POS_WORDS.some(w=>l.includes(w))};
+// разбор распознанного текста: в строке ищем 2–3 слова с большой буквы (ФИО), остальное — должность; должность может быть и на следующей строке
+function parseStaffText(txt){const lines=String(txt||'').replace(/\r/g,'').split('\n').map(l=>l.replace(/[|_•·*©®]+/g,' ').replace(/\+?\d[\d\s()\-]{6,}\d/g,' ').replace(/^\s*\d+[.)]?\s*/,'').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const out=[];const W="[А-ЯЁA-Z][а-яёa-zʻʼ'’\\-]+";const reName=new RegExp('('+W+')(?:\\s+('+W+'))(?:\\s+('+W+'))?(?:\\s+(угли|ўғли|оглы|кизи|қизи|кызы))?','u');
+  for(let i=0;i<lines.length;i++){let l=lines[i];const words=l.split(/[\s,;:—–\-]+/).filter(Boolean);if(words.length&&words.every(w=>HEAD_WORDS.test(w)||isPos(w)&&words.length<=2&&!reName.test(l)))continue;
+    const m=l.match(reName);if(!m)continue;let parts=[m[1],m[2],m[3]].filter(Boolean);
+    // слово-должность, случайно попавшее в ФИО, отделяем
+    let popped='';while(parts.length>2&&isPos(parts[parts.length-1]))popped=parts.pop()+(popped?' '+popped:'');if(parts.some(isPos)&&parts.length<=2)continue;
+    let name=parts.map(cap1).join(' ')+(m[4]?' '+m[4].toLowerCase():'');
+    let rest=(l.slice(0,m.index)+' '+l.slice(m.index+m[0].length)).replace(/^[\s,;:—–\-]+|[\s,;:—–\-]+$/g,'').trim();
+    let pos=[popped,rest].filter(x=>x&&/[а-яёa-z]/i.test(x)).join(' ');
+    if(!pos&&lines[i+1]&&!reName.test(lines[i+1].replace(new RegExp('^'+W+'$'),''))&&isPos(lines[i+1])){pos=lines[i+1];i++}
+    pos=pos.replace(/[^А-Яа-яЁёA-Za-z\s\-]/g,' ').replace(/\s+/g,' ').trim();pos=pos?cap1(pos):'';
+    if(!out.some(o=>norm(o.name)===norm(name)))out.push({name,position:pos})}
+  return out}
+let ocrRows=[];let tessP=null;
+function loadTess(){if(window.Tesseract)return Promise.resolve();if(tessP)return tessP;tessP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=res;sc.onerror=()=>{tessP=null;rej(new Error('Не удалось загрузить распознавание. Проверьте интернет.'))};document.head.append(sc)});return tessP}
+function ocrBranchOptions(){const sel=$('ocrBranch'),cur=sel.value;const L=myBrList();sel.replaceChildren(h('option',{value:'',text:'Без филиала'}),...L.map(b=>h('option',{value:b.id,text:b.name})),...(isEditor()?[h('option',{value:'__new',text:'+ Новый филиал…'})]:[]));sel.value=[...sel.options].some(o=>o.value===cur)?cur:(curBranch||'');$('ocrNewWrap').classList.toggle('hide',sel.value!=='__new')}
+$('ocrBranch').addEventListener('change',()=>{$('ocrNewWrap').classList.toggle('hide',$('ocrBranch').value!=='__new');if($('ocrBranch').value==='__new')$('ocrNew').focus()});
+function renderOcr(){$('ocrCard').classList.toggle('hide',!can('edit_staff'));ocrBranchOptions();
+  if(!ocrRows.length){$('ocrList').replaceChildren();$('ocrActs').classList.add('hide');return}$('ocrActs').classList.remove('hide');
+  const exist=n=>emps.some(e=>norm(e.name)===norm(n));
+  $('ocrList').replaceChildren(h('p',{class:'sub',style:'margin:8px 0',text:'Найдено: '+ocrRows.length+'. Снимите галочку с лишних строк. Уже существующие сотрудники отмечены и не добавятся повторно.'}),
+    tbl(['','ФИО','Должность',''],ocrRows.map((r,i)=>{const dup=exist(r.name);if(dup)r.on=false;
+      const cb=h('input',{type:'checkbox',checked:r.on&&!dup,disabled:dup,style:'width:auto','aria-label':'Добавить'});cb.addEventListener('change',()=>{r.on=cb.checked});
+      const nm=h('input',{value:r.name,'aria-label':'ФИО'});nm.addEventListener('change',()=>{r.name=nm.value.trim().replace(/\s+/g,' ');renderOcr()});
+      const ps=h('input',{value:r.position,list:'posList','aria-label':'Должность'});ps.addEventListener('change',()=>{r.position=ps.value.trim()});
+      return h('tr',{class:dup?'lv1':''},h('td',{},cb),h('td',{},nm,dup?h('span',{class:'sm',text:'уже есть в списке сотрудников'}):''),h('td',{},ps),h('td',{},h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{ocrRows.splice(i,1);renderOcr()}})))})))}
+function setOcrRows(list,src){const add=list.map(r=>({...r,on:true}));for(const r of add)if(!ocrRows.some(o=>norm(o.name)===norm(r.name)))ocrRows.push(r);
+  msg('ocrStatus',list.length?'Распознано сотрудников: '+list.length+(src?' ('+src+')':'')+'. Проверьте список ниже.':'Не удалось найти ФИО на '+(src||'скриншоте')+'. Попробуйте более чёткий скриншот или вставьте текст.',list.length?'ok':'bad');renderOcr()}
+async function ocrImage(file){const url=URL.createObjectURL(file);$('ocrImg').src=url;$('ocrImg').classList.remove('hide');
+  try{msg('ocrStatus','Загружаю распознавание… (первый раз может занять до минуты)');await loadTess();
+    const w=await Tesseract.createWorker(['rus','eng'],1,{logger:m=>{if(m.status==='recognizing text')msg('ocrStatus','Распознаю текст… '+Math.round((m.progress||0)*100)+'%')}});
+    const{data}=await w.recognize(file);await w.terminate();$('ocrText').value=data.text;setOcrRows(parseStaffText(data.text),'скриншот')}
+  catch(err){msg('ocrStatus',(err&&err.message)||'Не удалось распознать скриншот.','bad')}}
+$('ocrFile').addEventListener('change',async e=>{for(const f of e.target.files)await ocrImage(f);e.target.value=''});
+document.addEventListener('paste',e=>{if($('staff').classList.contains('hide')||!can('edit_staff'))return;const f=[...(e.clipboardData?.items||[])].find(it=>it.type.startsWith('image/'));if(f){e.preventDefault();ocrImage(f.getAsFile())}});
+$('ocrParse').addEventListener('click',()=>setOcrRows(parseStaffText($('ocrText').value),'текст'));
+$('ocrRow').addEventListener('click',()=>{ocrRows.push({name:'',position:'',on:true});renderOcr();const ins=$('ocrList').querySelectorAll('input[aria-label="ФИО"]');ins[ins.length-1]?.focus()});
+$('ocrSave').addEventListener('click',async e=>{const pick=ocrRows.filter(r=>r.on&&r.name&&r.name.split(' ').length>=2&&!emps.some(x=>norm(x.name)===norm(r.name)));
+  if(!pick.length)return msg('ocrMsg','Нет отмеченных сотрудников для добавления (нужны фамилия и имя).','bad');
+  let bid=$('ocrBranch').value;e.target.disabled=true;
+  try{if(bid==='__new'){const nm=$('ocrNew').value.trim();if(!nm)throw new Error('Введите название нового филиала.');let ex=branches.find(b=>norm(b.name)===norm(nm));
+      if(!ex){const{data,error}=await sb.from('branches').insert({name:nm}).select().single();if(error)throw error;ex=data;branches.push(data)}bid=ex.id}
+    const rows=pick.map(r=>({name:r.name,position:r.position||'',salary:0,branch_id:bid||null}));
+    const{error}=await sb.from('employees').insert(rows);if(error)throw error;
+    await loadStatic();ocrRows=[];$('ocrImg').classList.add('hide');$('ocrText').value='';$('ocrNew').value='';msg('ocrStatus','');
+    renderAll();$('ocrBranch').value=bid||'';$('ocrNewWrap').classList.add('hide');msg('ocrMsg','Добавлено сотрудников: '+rows.length+(bid?' в филиал «'+brName(bid)+'»':'')+'. Зарплату можно указать в списке ниже.','ok')}
+  catch(err){msg('ocrMsg',errText(err),'bad')}e.target.disabled=false});
 
 /* ---------- справочник ---------- */
 function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(catalog.map(v=>v.section))];const sel=$('cSec'),cur=sel.value;sel.replaceChildren(h('option',{value:'',text:'Все разделы'}),h('option',{value:'__sev',text:'Только серьёзные'}),...secs.map(s=>h('option',{value:s,text:s})));sel.value=cur;$('secList').replaceChildren(...secs.map(s=>h('option',{value:s})));
