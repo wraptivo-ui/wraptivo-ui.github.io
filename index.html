@@ -114,6 +114,8 @@ details summary{cursor:pointer}
 .calc label{width:150px}.calc .res b{font:800 20px Montserrat,var(--font)}
 .combo{position:relative;display:grid;gap:4px;min-width:0}
 .combo>label{display:block}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
+.vslot{display:grid;grid-template-columns:1fr 78px;gap:8px;align-items:end;min-width:0}
 .pop{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -8px rgba(0,0,0,.35);max-height:min(75vh,640px);overflow:auto;overscroll-behavior:contain}
 .pop .o{display:grid;grid-template-columns:auto 1fr auto;gap:1px 8px;align-items:baseline;padding:5px 10px;font-size:12.5px;line-height:1.25;cursor:pointer;border-bottom:1px solid var(--line)}
 .pop .o .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -196,11 +198,13 @@ td.barc{position:relative}
       <div class="fgrid">
         <label>Дата<input type="date" id="fDate" required></label>
         <label>Сотрудник<select id="fEmp" required></select></label>
-        <div class="combo"><label for="fViol">Нарушение — код или слово</label><input id="fViol" autocomplete="off" required placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop" aria-autocomplete="list"><div id="violPop" class="pop hide" role="listbox"></div></div>
-        <label>Количество<input type="number" id="fQty" min="1" step="1" value="1"></label>
-        <label>Кто зафиксировал<input id="fBy"></label>
-        <label class="wide">Комментарий<input id="fCom" placeholder="Необязательно"></label>
       </div>
+      <div class="vgrid">
+        <div class="vslot"><div class="combo"><label for="fViol1">Нарушение 1</label><input id="fViol1" class="fViol" data-k="1" autocomplete="off" required placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop1" aria-autocomplete="list"><div id="violPop1" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty1" class="fQty" min="1" step="1" value="1"></label></div>
+        <div class="vslot"><div class="combo"><label for="fViol2">Нарушение 2</label><input id="fViol2" class="fViol" data-k="2" autocomplete="off" placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop2" aria-autocomplete="list"><div id="violPop2" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty2" class="fQty" min="1" step="1" value="1"></label></div>
+        <div class="vslot"><div class="combo"><label for="fViol3">Нарушение 3</label><input id="fViol3" class="fViol" data-k="3" autocomplete="off" placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop3" aria-autocomplete="list"><div id="violPop3" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty3" class="fQty" min="1" step="1" value="1"></label></div>
+      </div>
+      <label style="margin-top:12px">Комментарий<input id="fCom" placeholder="Необязательно"></label>
       <div class="actions"><button class="btn" type="submit">Записать</button><span class="preview" id="fPrev"></span></div>
       <div id="fMsg"></div>
     </form>
@@ -389,7 +393,7 @@ const DEF_REPEAT={enabled:true,days:30,mults:[1,1.5,2]};
 let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1};
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
-$('month').value=month;$('fDate').value=today();$('fBy').value=ls.get('by')||'';
+$('month').value=month;$('fDate').value=today();
 const isOwner=()=>myRole==='owner'||myRole==='admin';
 const isTrueOwner=()=>myRole==='owner';
 const isEditor=()=>isOwner();
@@ -436,7 +440,6 @@ function showLogin(){me=null;myRole=null;$('login').classList.remove('hide');$('
 async function enter(session){me=session.user;const{data:u}=await sb.from('app_users').select('role,branches,display_name,active').eq('email',me.email.toLowerCase()).maybeSingle();
   if(!u||!u.active){await sb.auth.signOut();showLogin();$('lgErr').textContent=me.email.endsWith(CODE_DOMAIN)?'Этот код больше не действует. Попросите новый у владельца.':'Этого email нет в списке доступа.';return}
   myRole=u.role;myBranches=Array.isArray(u.branches)&&u.branches.length?u.branches:null;myName=u.display_name||(myRole==='owner'?'Владелец':myRole==='admin'?'Админ':'');
-  if(myName&&!$('fBy').value)$('fBy').value=myName;
   $('login').classList.add('hide');$('hdr').classList.remove('hide');$('app').classList.remove('hide');
   $('whoName').textContent=myName;$('whoRole').textContent=ROLES[myRole]||myRole;$('accessTab').classList.toggle('hide',!isOwner());$('historyTab').classList.toggle('hide',!isOwner());
   showTab(location.hash.slice(1));await loadAll()}
@@ -490,24 +493,27 @@ function renderEmpSelect(){const s=$('fEmp'),cur=s.value;const list=visEmps().fi
   s.replaceChildren(h('option',{value:'',text:list.length?'— выберите —':'Сотрудников пока нет'}),...(groups?groups.map(([n,arr])=>h('optgroup',{label:n},arr.map(opt))):list.map(opt)));s.value=cur}
 const violLabel=v=>v.code+' · '+v.name+' · '+num(v.points)+' б.';
 let popItems=[],popIdx=-1;
-function renderViolList(){if(!$('violPop').classList.contains('hide'))openPop()}
-function openPop(){const inp=$('fViol'),pop=$('violPop');const q=inp.value.trim().toLowerCase();const exact=violFromInput(inp.value);
+const VK=[1,2,3];
+function renderViolList(){for(const k of VK)if(!$('violPop'+k).classList.contains('hide'))openPop(k)}
+function openPop(k){const inp=$('fViol'+k),pop=$('violPop'+k);for(const j of VK)if(j!==k)closePop(j);const q=inp.value.trim().toLowerCase();const exact=violFromInput(inp.value);
   const list=(!q||exact)?catalog:catalog.filter(v=>v.code.toLowerCase().startsWith(q)||(v.code+' '+v.name).toLowerCase().includes(q));
-  popItems=list;popIdx=exact?list.indexOf(exact):(q&&list.length?0:-1);
+  popK=k;popItems=list;popIdx=exact?list.indexOf(exact):(q&&list.length?0:-1);
   const rows=[];let sec=null;for(const [i,v] of list.entries()){if(!q&&v.section!==sec){sec=v.section;rows.push(h('div',{class:'grp',text:sec||'Без раздела'}))}
-    rows.push(h('div',{class:'o'+(i===popIdx?' on':''),role:'option','data-i':i,onmousedown:ev=>{ev.preventDefault();pickViol(i)}},h('span',{class:'c',text:v.code}),h('span',{class:'n',title:v.name,text:v.name}),h('span',{class:'p',text:num(v.points)+' б.'}),v.severe?h('span',{class:'s',text:'серьёзное'}):''))}
+    rows.push(h('div',{class:'o'+(i===popIdx?' on':''),role:'option','data-i':i,onmousedown:ev=>{ev.preventDefault();pickViol(k,i)}},h('span',{class:'c',text:v.code}),h('span',{class:'n',title:v.name,text:v.name}),h('span',{class:'p',text:num(v.points)+' б.'}),v.severe?h('span',{class:'s',text:'серьёзное'}):''))}
   pop.replaceChildren(...(rows.length?rows:[h('div',{class:'none',text:'Ничего не найдено'})]));pop.classList.remove('hide');inp.setAttribute('aria-expanded','true');
-  popScroll()}
-function popScroll(){const pop=$('violPop'),on=pop.querySelector('.o.on');if(!on){return}const t=on.offsetTop,b=t+on.offsetHeight;if(t<pop.scrollTop+28)pop.scrollTop=Math.max(0,t-28);else if(b>pop.scrollTop+pop.clientHeight)pop.scrollTop=b-pop.clientHeight}
-function closePop(){$('violPop').classList.add('hide');$('fViol').setAttribute('aria-expanded','false')}
-function pickViol(i){const v=popItems[i];if(!v)return;$('fViol').value=violLabel(v);closePop();updPreview();$('fQty').focus({preventScroll:true})}
-function movePop(d){if(!popItems.length)return;popIdx=(popIdx+d+popItems.length)%popItems.length;for(const el of $('violPop').querySelectorAll('.o'))el.classList.toggle('on',+el.dataset.i===popIdx);popScroll()}
-$('fViol').addEventListener('focus',openPop);$('fViol').addEventListener('click',()=>{if($('violPop').classList.contains('hide'))openPop()});
-$('fViol').addEventListener('input',openPop);
-$('fViol').addEventListener('blur',()=>setTimeout(closePop,120));
-$('fViol').addEventListener('keydown',e=>{const open=!$('violPop').classList.contains('hide');
-  if(e.key==='ArrowDown'){e.preventDefault();open?movePop(1):openPop()}else if(e.key==='ArrowUp'){e.preventDefault();if(open)movePop(-1)}
-  else if(e.key==='Enter'&&open&&popIdx>=0){e.preventDefault();pickViol(popIdx)}else if(e.key==='Escape'&&open){e.preventDefault();closePop()}});
+  popScroll(k)}
+function popScroll(k){const pop=$('violPop'+k),on=pop.querySelector('.o.on');if(!on){return}const t=on.offsetTop,b=t+on.offsetHeight;if(t<pop.scrollTop+28)pop.scrollTop=Math.max(0,t-28);else if(b>pop.scrollTop+pop.clientHeight)pop.scrollTop=b-pop.clientHeight}
+function closePop(k){$('violPop'+k).classList.add('hide');$('fViol'+k).setAttribute('aria-expanded','false')}
+function pickViol(k,i){const v=popItems[i];if(!v)return;$('fViol'+k).value=violLabel(v);closePop(k);updPreview();$('fQty'+k).focus({preventScroll:true})}
+function movePop(k,d){if(!popItems.length||popK!==k)return;popIdx=(popIdx+d+popItems.length)%popItems.length;for(const el of $('violPop'+k).querySelectorAll('.o'))el.classList.toggle('on',+el.dataset.i===popIdx);popScroll(k)}
+let popK=0;
+for(const k of VK){const inp=$('fViol'+k),isOpen=()=>!$('violPop'+k).classList.contains('hide');
+  inp.addEventListener('focus',()=>openPop(k));inp.addEventListener('click',()=>{if(!isOpen())openPop(k)});
+  inp.addEventListener('input',()=>{openPop(k);updPreview()});inp.addEventListener('blur',()=>setTimeout(()=>closePop(k),120));
+  inp.addEventListener('keydown',e=>{const open=isOpen();
+    if(e.key==='ArrowDown'){e.preventDefault();open?movePop(k,1):openPop(k)}else if(e.key==='ArrowUp'){e.preventDefault();if(open)movePop(k,-1)}
+    else if(e.key==='Enter'&&open&&popIdx>=0){e.preventDefault();pickViol(k,popIdx)}else if(e.key==='Escape'&&open){e.preventDefault();closePop(k)}});
+  $('fQty'+k).addEventListener('input',updPreview)}
 const repCfg=emp=>({...DEF_REPEAT,...(cfgFor(emp.branch_id).repeat||{})});
 function addDays(d,n){const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return iso(x)}
 async function repeatInfo(emp,v,date,extra=0){const rc=repCfg(emp);if(!rc.enabled)return{no:1,mult:1};
@@ -515,18 +521,27 @@ async function repeatInfo(emp,v,date,extra=0){const rc=repCfg(emp);if(!rc.enable
   const no=(error?0:(count||0))+extra+1;const m=rc.mults||[1];return{no,mult:+(m[Math.min(no,m.length)-1])||1}}
 const repTxt=(no,mult)=>no>1?'повтор '+no+'-й ×'+num(mult):'';
 let prevSeq=0;
-async function updPreview(){const v=violFromInput($('fViol').value),q=Math.max(1,+$('fQty').value||1),emp=empById($('fEmp').value);const seq=++prevSeq;
-  if(!v){$('fPrev').replaceChildren();return}
-  const rp=emp&&$('fDate').value?await repeatInfo(emp,v,$('fDate').value):{no:1,mult:1};if(seq!==prevSeq)return;
-  $('fPrev').replaceChildren(v.name+': ',h('b',{text:num(v.points*q*rp.mult)+' б.'}),rp.no>1?h('span',{class:'ctl warn',text:repTxt(rp.no,rp.mult)}):'',v.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'')}
-['fViol','fQty','fEmp','fDate'].forEach(i=>$(i).addEventListener(i==='fEmp'||i==='fDate'?'change':'input',updPreview));
-$('fBy').addEventListener('change',()=>ls.set('by',$('fBy').value));
+// выбранные в форме нарушения: [{k,v,q}], пустые слоты пропускаются
+function formItems(){const out=[],bad=[];for(const k of VK){const t=$('fViol'+k).value.trim();if(!t)continue;const v=violFromInput(t);if(!v){bad.push(k);continue}out.push({k,v,q:Math.max(1,Math.round(+$('fQty'+k).value||1))})}return{out,bad}}
+async function itemsWithRepeats(emp,date,items){const res=[];for(const [i,it] of items.entries()){const extra=items.slice(0,i).filter(o=>o.v.code===it.v.code).length;res.push({...it,rp:emp&&date?await repeatInfo(emp,it.v,date,extra):{no:1,mult:1}})}return res}
+async function updPreview(){const emp=empById($('fEmp').value),date=$('fDate').value;const seq=++prevSeq;const{out}=formItems();
+  if(!out.length){$('fPrev').replaceChildren();return}
+  const list=await itemsWithRepeats(emp,date,out);if(seq!==prevSeq)return;
+  const sum=list.reduce((a,x)=>a+x.v.points*x.q*x.rp.mult,0);const parts=[];
+  for(const x of list)parts.push(h('span',{class:'ctl',text:x.v.code+' '+num(x.v.points*x.q*x.rp.mult)+' б.'}),x.rp.no>1?h('span',{class:'ctl warn',text:repTxt(x.rp.no,x.rp.mult)}):'',x.v.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'');
+  $('fPrev').replaceChildren(list.length>1?'Итого: ':list[0].v.name+': ',h('b',{text:num(sum)+' б.'}),...(list.length>1?parts:parts.slice(1)))}
+['fEmp','fDate'].forEach(i=>$(i).addEventListener('change',updPreview));
+const byMe=()=>myName||ROLES[myRole]||'';
 const entryRow=(date,emp,v,qty,by,com,rp={no:1,mult:1})=>({date,emp_id:emp.id,emp_name:emp.name,position:emp.position||'',branch_id:emp.branch_id||null,code:v.code,name:v.name,points:v.points,qty,repeat_no:rp.no,mult:rp.mult,total:Math.round(v.points*qty*rp.mult*10)/10,by_name:by||'',comment:com||''});
 $('entryForm').addEventListener('submit',async e=>{e.preventDefault();
-  const emp=empById($('fEmp').value),v=violFromInput($('fViol').value),q=Math.max(1,Math.round(+$('fQty').value||1));
-  if(!emp)return msg('fMsg','Выберите сотрудника.');if(!v)return msg('fMsg','Нарушение не найдено в справочнике — выберите из списка.');
-  const btn=e.submitter;btn.disabled=true;const rp=await repeatInfo(emp,v,$('fDate').value);const row=entryRow($('fDate').value,emp,v,q,$('fBy').value.trim(),$('fCom').value.trim(),rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
-  if(error)return msg('fMsg',errText(error),'bad');msg('fMsg','Записано: '+emp.name+' — '+num(row.total)+' б.'+(rp.no>1?' ('+repTxt(rp.no,rp.mult)+')':'')+(v.severe?'. Серьёзное нарушение — оформите объяснительную.':''),'ok');$('fViol').value='';$('fQty').value=1;$('fCom').value='';updPreview();refreshEntries()});
+  const emp=empById($('fEmp').value),date=$('fDate').value,{out,bad}=formItems();
+  if(!emp)return msg('fMsg','Выберите сотрудника.');if(bad.length)return msg('fMsg','Нарушение '+bad.join(', ')+' не найдено в справочнике — выберите из списка.');if(!out.length)return msg('fMsg','Выберите нарушение.');
+  const btn=e.submitter;btn.disabled=true;const list=await itemsWithRepeats(emp,date,out);
+  const rows=list.map(x=>entryRow(date,emp,x.v,x.q,byMe(),$('fCom').value.trim(),x.rp));const{error}=await sb.from('entries').insert(rows);btn.disabled=false;
+  if(error)return msg('fMsg',errText(error),'bad');
+  const sum=rows.reduce((a,r)=>a+r.total,0),sev=list.some(x=>x.v.severe),rep=list.filter(x=>x.rp.no>1).map(x=>x.v.code+' — '+repTxt(x.rp.no,x.rp.mult));
+  msg('fMsg','Записано: '+emp.name+' — '+rows.map(r=>r.code).join(', ')+', всего '+num(sum)+' б.'+(rep.length?' ('+rep.join('; ')+')':'')+(sev?'. Есть серьёзное нарушение — оформите объяснительную.':''),'ok');
+  for(const k of VK){$('fViol'+k).value='';$('fQty'+k).value=1}$('fCom').value='';updPreview();refreshEntries()});
 
 let bulkRows=[];
 function parseDate(s){const m=s.trim().match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);if(!m)return null;let y=m[3]?+m[3]:+$('fDate').value.slice(0,4);if(y<100)y+=2000;const d=new Date(y,+m[2]-1,+m[1]);if(d.getMonth()!==+m[2]-1)return null;return y+'-'+pad(m[2])+'-'+pad(m[1])}
@@ -540,7 +555,7 @@ $('bulkCheck').addEventListener('click',()=>{bulkRows=[];const out=[];
     tbl(['Строка','Дата','Сотрудник','Нарушение','Баллы'],out.map(r=>h('tr',{class:r.err?'lv3':''},h('td',{text:String(r.i)}),h('td',{text:dm(r.date)}),h('td',{text:r.emp?r.emp.name:''}),h('td',{text:r.err?'Ошибка: '+r.err:r.v.code+' '+r.v.name+(r.q>1?' × '+r.q:'')}),h('td',{class:'n',text:r.err?'':num(r.v.points*r.q)}))),[4]));
   $('bulkSave').classList.toggle('hide',!bulkRows.length)});
 $('bulkSave').addEventListener('click',async e=>{if(!bulkRows.length)return;e.target.disabled=true;
-  const rows=[];for(const [i,r] of bulkRows.entries()){const rc=repCfg(r.emp);const extra=bulkRows.slice(0,i).filter(o=>o.emp.id===r.emp.id&&o.v.code===r.v.code&&o.date<=r.date&&o.date>=addDays(r.date,-(+rc.days||30)+1)).length;rows.push(entryRow(r.date,r.emp,r.v,r.q,$('fBy').value.trim(),r.com,await repeatInfo(r.emp,r.v,r.date,extra)))}
+  const rows=[];for(const [i,r] of bulkRows.entries()){const rc=repCfg(r.emp);const extra=bulkRows.slice(0,i).filter(o=>o.emp.id===r.emp.id&&o.v.code===r.v.code&&o.date<=r.date&&o.date>=addDays(r.date,-(+rc.days||30)+1)).length;rows.push(entryRow(r.date,r.emp,r.v,r.q,byMe(),r.com,await repeatInfo(r.emp,r.v,r.date,extra)))}
   const{error}=await sb.from('entries').insert(rows);e.target.disabled=false;
   if(error){$('bulkOut').append(h('div',{class:'banner bad',text:errText(error)}));return}
   const n=bulkRows.length;$('bulk').value='';bulkRows=[];$('bulkOut').replaceChildren(h('div',{class:'banner ok',text:'Записано строк: '+n}));$('bulkSave').classList.add('hide');refreshEntries()});
@@ -551,12 +566,12 @@ function renderJournal(){$('entryForm').classList.toggle('hide',!canWrite());$('
   $('jTitle').textContent='Записи за '+monthName(month)+(curBranch?' · '+brName(curBranch):'')+' — '+ents.length;
   if(!list.length){$('jList').replaceChildren(h('p',{class:'muted',text:ents.length?'Ничего не найдено.':'За этот месяц записей нет.'}));return}
   const showBr=!curBranch&&branches.length>1;
-  $('jList').replaceChildren(tbl(['Дата','Сотрудник','Нарушение','Кол-во','Баллы','Кто','Комментарий',''],list.map(e=>h('tr',{},h('td',{text:dm(e.date)}),h('td',{},e.emp_name,showBr?h('span',{class:'sm',text:brName(e.branch_id)}):''),
+  $('jList').replaceChildren(tbl(['Дата','Сотрудник','Нарушение','Кол-во','Баллы','Комментарий',''],list.map(e=>h('tr',{},h('td',{text:dm(e.date)}),h('td',{},e.emp_name,showBr?h('span',{class:'sm',text:brName(e.branch_id)}):''),
     h('td',{},h('span',{class:'mono',text:e.code}),' '+e.name,e.repeat_no>1?h('span',{class:'ctl warn',text:repTxt(e.repeat_no,+e.mult)}):'',byCode(e.code)?.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'',e.source==='telegram'?h('span',{class:'ctl own',text:'Telegram'}):''),
-    h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:num(e.total)}),h('td',{text:e.by_name||''}),h('td',{text:e.comment||''}),
+    h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:num(e.total)}),h('td',{text:e.comment||''}),
     h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},canWrite()?h('button',{class:'mini',type:'button',title:'Записать то же нарушение ещё раз на дату из формы',text:'Ещё раз',onclick:ev=>againEntry(e,ev.target)}):'',(isEditor()||(canWrite()&&e.created_by===me.id))?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}):'')))),[3,4]))}
 async function againEntry(e,btn){const emp=empById(e.emp_id),v=byCode(e.code);if(!emp||!v){msg('fMsg','Сотрудник или нарушение больше не найдены.','bad');return}
-  btn.disabled=true;const date=$('fDate').value||today();const rp=await repeatInfo(emp,v,date);const row=entryRow(date,emp,v,e.qty||1,$('fBy').value.trim(),e.comment||'',rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
+  btn.disabled=true;const date=$('fDate').value||today();const rp=await repeatInfo(emp,v,date);const row=entryRow(date,emp,v,e.qty||1,byMe(),e.comment||'',rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
   if(error){msg('fMsg',errText(error),'bad');return}msg('fMsg','Записано ещё раз: '+emp.name+' — '+v.code+', '+num(row.total)+' б.'+(rp.no>1?' ('+repTxt(rp.no,rp.mult)+')':''),'ok');refreshEntries()}
 $('jSearch').addEventListener('input',renderJournal);
 
