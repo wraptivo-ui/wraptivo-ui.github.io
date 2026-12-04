@@ -111,7 +111,7 @@ details summary{cursor:pointer}
 .code{font:600 15px var(--mono);letter-spacing:.08em}
 .codeShow{font:800 30px Montserrat,var(--font);letter-spacing:.12em;color:var(--accent-text);margin:6px 0}
 .calc{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;background:var(--surface2);border-radius:10px;padding:12px 14px;margin-top:12px}
-.calc label{width:150px}.calc .res b{font:800 20px Montserrat,var(--font)}
+.calc label{width:190px}.calc input[readonly]{background:var(--surface);color:var(--ink);cursor:default}.calc .res b{font:800 20px Montserrat,var(--font)}
 .combo{position:relative;display:grid;gap:4px;min-width:0}
 .combo>label{display:block}
 tr.brrow{cursor:pointer}tr.brrow:hover td{background:var(--accent-soft)}tr.brrow td:nth-child(2) b::before{content:'▸ ';color:var(--ink2)}tr.brrow.open td:nth-child(2) b::before{content:'▾ '}tr.brdet>td{background:var(--surface2);padding:10px}tr.brdet .codes{display:flex;flex-wrap:wrap;gap:4px}tr.brdet .codes span{font:600 11.5px var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
@@ -336,7 +336,7 @@ td.barc{position:relative}
       <p class="sub" id="sModeNote" style="margin:0 0 10px"></p>
       <div id="sScale"></div>
       <div class="actions"><button class="ghost" type="button" id="sAddRow">+ Добавить порог</button></div>
-      <div class="calc"><label>Баллов за месяц<input id="sCalc" type="number" min="0" value="100"></label><div class="res" id="sCalcRes"></div></div>
+      <div class="calc"><label>Баллов за месяц<input id="sCalc" type="number" min="0" value="100"></label><label>Штраф за эти баллы, сум<input id="sCalcFine" readonly tabindex="-1" style="font-weight:700"></label><label>Максимальный штраф, сум<input id="sMax" type="number" min="0" step="10000"></label></div>
 
       <h3>Повторные нарушения</h3>
       <div class="fgrid">
@@ -427,7 +427,7 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY);
 
 let me=null,myRole=null,myBranches=null,myName='';
 const DEF_REPEAT={enabled:true,days:30,mults:[1,1.5,2]};
-let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1,fine_mode:'rate',rate:10000,code_rules:{sequence:true}};
+let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1,fine_mode:'rate',rate:10000,max_fine:1000000,code_rules:{sequence:true}};
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();
@@ -498,14 +498,14 @@ const sortedScale=c=>[...(c.scale||[])].sort((a,b)=>a.from-b.from);
 function tierOf(p,c){let r=null;for(const s of sortedScale(c))if(p>=s.from)r=s;return r}
 function nextTier(p,c){return sortedScale(c).find(s=>s.from>p)||null}
 function tierIdx(p,c){let i=-1;sortedScale(c).forEach((x,k)=>{if(p>=x.from)i=k});return Math.min(3,Math.max(0,i))}
-function fineOf(p,c){if((c.fine_mode||'scale')==='rate')return p>0?Math.round(p*(+c.rate||0)):0;const t=tierOf(p,c);return t?(+t.fine||0)+Math.max(0,p-t.from)*(+t.per_point||0):0}
+function fineOf(p,c){if((c.fine_mode||'scale')==='rate'){const f=p>0?Math.round(p*(+c.rate||0)):0;const mx=+c.max_fine||0;return mx>0?Math.min(f,mx):f}const t=tierOf(p,c);return t?(+t.fine||0)+Math.max(0,p-t.from)*(+t.per_point||0):0}
 const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolean)].map(c=>c.level_window==='days'?(+c.level_days||90):0),0);
 
 /* ---------- данные ---------- */
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
 async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
   perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
-  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,code_rules:a.data.code_rules||{sequence:true}};
+  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,max_fine:a.data.max_fine==null?1000000:+a.data.max_fine,code_rules:a.data.code_rules||{sequence:true}};
   catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points,weight:v.weight==null?+v.points:+v.weight})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
@@ -784,10 +784,10 @@ let sDraft=null,sDirty=false;
 function renderSettings(){$('sForm').classList.toggle('hide',!can('tab_settings'));const tSel=$('sTarget'),cur=tSel.value;tSel.replaceChildren(h('option',{value:'',text:'Общие (для всех филиалов)'}),...branches.map(b=>h('option',{value:b.id,text:'Филиал: '+b.name})));tSel.value=branches.some(b=>b.id===cur)?cur:'';if(!sDirty)loadDraft();$('brCard').classList.toggle('hide',!isEditor())}
 function loadDraft(){const bid=$('sTarget').value;const b=branches.find(x=>x.id===bid);$('sOwnWrap').classList.toggle('hide',!bid);
   if(bid){$('sOwn').checked=!!b?.settings;$('sTargetNote').textContent=b?.settings?'У филиала свои пороги — общие на него не действуют.':'Филиал работает по общим настройкам. Отметьте галочку, чтобы задать свои.'}else $('sTargetNote').textContent=branches.length?'Действуют для всех филиалов, у которых нет своих настроек.':'';
-  const src=bid&&b?.settings?{...gcfg,...b.settings}:gcfg;sDraft=JSON.parse(JSON.stringify({rating_k:gcfg.rating_k,seq:gcfg.code_rules?.sequence!==false,fine_mode:src.fine_mode||'rate',rate:src.rate??10000,cap_pct:src.cap_pct,level_window:src.level_window,level_days:src.level_days,repeat:{...DEF_REPEAT,...(src.repeat||{})},scale:sortedScale(src)}));sDirty=false;drawDraft()}
+  const src=bid&&b?.settings?{...gcfg,...b.settings}:gcfg;sDraft=JSON.parse(JSON.stringify({rating_k:gcfg.rating_k,seq:gcfg.code_rules?.sequence!==false,fine_mode:src.fine_mode||'rate',rate:src.rate??10000,max_fine:src.max_fine??1000000,cap_pct:src.cap_pct,level_window:src.level_window,level_days:src.level_days,repeat:{...DEF_REPEAT,...(src.repeat||{})},scale:sortedScale(src)}));sDirty=false;drawDraft()}
 function draftEditable(){return isEditor()&&(!$('sTarget').value||$('sOwn').checked)}
-function modeNote(){const r=+sDraft.rate||0;$('sModeNote').textContent=sDraft.fine_mode==='rate'?'Штраф = баллы за месяц × курс. Нет штрафа только при 0 баллов. Пример: 1 балл — '+money(r)+', 100 баллов — '+money(r*100)+'. Пороги ниже задают только уровень меры (беседа, выговор…).':'Штраф берётся из порога, в который попали баллы сотрудника за месяц.'}
-function drawDraft(){const ed=draftEditable();const byRate=sDraft.fine_mode==='rate';$('sMode').value=sDraft.fine_mode;$('sRate').value=sDraft.rate;$('sRateWrap').classList.toggle('hide',!byRate);$('sMode').disabled=$('sRate').disabled=!ed;$('sSeq').checked=!!sDraft.seq;$('sSeq').disabled=!isEditor()||!!$('sTarget').value;modeNote();$('sCap').value=String(sDraft.cap_pct);$('sWin').value=sDraft.level_window;$('sDays').value=sDraft.level_days;$('sDaysWrap').classList.toggle('hide',sDraft.level_window!=='days');
+function modeNote(){const r=+sDraft.rate||0;$('sModeNote').textContent=sDraft.fine_mode==='rate'?'Штраф = баллы за месяц × курс, но не больше максимального штрафа'+(+sDraft.max_fine>0?' ('+money(+sDraft.max_fine)+')':' (сейчас без максимума)')+'. Нет штрафа только при 0 баллов. Пример: 1 балл — '+money(r)+'. Пороги ниже задают только уровень меры (беседа, выговор…).':'Штраф берётся из порога, в который попали баллы сотрудника за месяц.'}
+function drawDraft(){const ed=draftEditable();const byRate=sDraft.fine_mode==='rate';$('sMode').value=sDraft.fine_mode;$('sRate').value=sDraft.rate;$('sRateWrap').classList.toggle('hide',!byRate);$('sMode').disabled=$('sRate').disabled=!ed;$('sMax').disabled=!ed;$('sSeq').checked=!!sDraft.seq;$('sSeq').disabled=!isEditor()||!!$('sTarget').value;modeNote();$('sCap').value=String(sDraft.cap_pct);$('sWin').value=sDraft.level_window;$('sDays').value=sDraft.level_days;$('sDaysWrap').classList.toggle('hide',sDraft.level_window!=='days');
   ['sCap','sWin','sDays','sAddRow','rOn','rDays','rM2','rM3'].forEach(i=>$(i).disabled=!ed);$('sRk').value=sDraft.rating_k;$('sRk').disabled=!isEditor()||!!$('sTarget').value;$('sOwn').disabled=!isEditor();const rp=sDraft.repeat;$('rOn').checked=!!rp.enabled;$('rDays').value=rp.days;$('rM2').value=rp.mults[1]??1.5;$('rM3').value=rp.mults[2]??rp.mults[1]??2;$('sSave').classList.toggle('hide',!isEditor());
   const inp=(i,k,type,w)=>{const el=h('input',{type,value:sDraft.scale[i][k]??'',disabled:!ed,style:w?'width:'+w:null,'aria-label':k,step:type==='number'?(k==='from'?'0.5':'1000'):null});el.addEventListener('input',()=>{sDirty=true;sDraft.scale[i][k]=type==='number'?(el.value===''?'':+el.value):el.value;calc()});return el};
   $('sScale').replaceChildren(tbl(['От баллов','Уровень','Мера',...(byRate?[]:['Штраф, сум','+ за балл сверх порога']),''],sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),...(byRate?[]:[h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px'))]),
@@ -798,16 +798,20 @@ function cleanScale(rows){const out=[],errs=[];rows.forEach((s,i)=>{const lab=St
   if(s.from===''||isNaN(+s.from)||+s.from<0){errs.push('в строке '+(i+1)+' не указано «От баллов»');return}
   out.push({from:+s.from,label:lab||act||('от '+num(+s.from)+' б.'),action:act,fine:Math.max(0,+s.fine||0),per_point:Math.max(0,+s.per_point||0)})});
   out.sort((a,b)=>a.from-b.from);return{out,errs}}
-function calc(){const p=+$('sCalc').value||0;const c={fine_mode:sDraft.fine_mode,rate:+sDraft.rate||0,scale:cleanScale(sDraft.scale).out};const t=tierOf(p,c);
-  $('sCalcRes').replaceChildren(t?h('div',{},h('span',{class:'sm',text:'Уровень: '+t.label+(t.action?' — '+t.action:'')}),h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):(sDraft.fine_mode==='rate'?h('div',{},h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):h('span',{class:'muted',text:'Ни один порог не подходит — штраф 0.'})))}
-$('sCalc').addEventListener('input',calc);
+function scaleMax(sc){const top=sc.length?sc[sc.length-1]:null;return{v:sc.reduce((m,x)=>Math.max(m,+x.fine||0),0),grows:!!top&&(+top.per_point||0)>0}}
+function calc(){const p=+$('sCalc').value||0;const c={fine_mode:sDraft.fine_mode,rate:+sDraft.rate||0,max_fine:+sDraft.max_fine||0,scale:cleanScale(sDraft.scale).out};
+  $('sCalcFine').value=fineOf(p,c).toLocaleString('ru-RU');
+  if(sDraft.fine_mode!=='rate'){const m=scaleMax(c.scale);$('sMax').type='text';$('sMax').value=m.grows?m.v.toLocaleString('ru-RU')+' + за баллы':m.v.toLocaleString('ru-RU');$('sMax').readOnly=true;$('sMax').title='В режиме «По порогам» максимум — самая большая сумма среди порогов'}
+  else{if($('sMax').readOnly||document.activeElement!==$('sMax')){$('sMax').type='number';$('sMax').readOnly=false;$('sMax').value=sDraft.max_fine;$('sMax').title='0 — без максимума'}}}
+$('sCalc').addEventListener('input',calc);$('sMax').addEventListener('input',modeNote);
 $('sMode').addEventListener('change',()=>{sDirty=true;sDraft.fine_mode=$('sMode').value;drawDraft()});
 $('sRate').addEventListener('input',()=>{sDirty=true;sDraft.rate=Math.max(0,+$('sRate').value||0);modeNote();calc()});
 $('sTarget').addEventListener('change',()=>{msg('sMsg','');loadDraft()});
-$('sOwn').addEventListener('change',()=>{sDirty=true;if($('sOwn').checked){$('sTargetNote').textContent='Задайте пороги филиала и нажмите «Сохранить».'}else{$('sTargetNote').textContent='После сохранения филиал перейдёт на общие настройки.';const g=gcfg;sDraft=JSON.parse(JSON.stringify({rating_k:sDraft.rating_k,seq:sDraft.seq,fine_mode:g.fine_mode||'rate',rate:g.rate??10000,cap_pct:g.cap_pct,level_window:g.level_window,level_days:g.level_days,repeat:{...DEF_REPEAT,...(g.repeat||{})},scale:sortedScale(g)}))}drawDraft()});
+$('sOwn').addEventListener('change',()=>{sDirty=true;if($('sOwn').checked){$('sTargetNote').textContent='Задайте пороги филиала и нажмите «Сохранить».'}else{$('sTargetNote').textContent='После сохранения филиал перейдёт на общие настройки.';const g=gcfg;sDraft=JSON.parse(JSON.stringify({rating_k:sDraft.rating_k,seq:sDraft.seq,fine_mode:g.fine_mode||'rate',rate:g.rate??10000,max_fine:g.max_fine??1000000,cap_pct:g.cap_pct,level_window:g.level_window,level_days:g.level_days,repeat:{...DEF_REPEAT,...(g.repeat||{})},scale:sortedScale(g)}))}drawDraft()});
 $('sWin').addEventListener('change',()=>{sDirty=true;sDraft.level_window=$('sWin').value;drawDraft()});
 $('sDays').addEventListener('input',()=>{sDirty=true;sDraft.level_days=+$('sDays').value||90});
 ['rOn','rDays','rM2','rM3'].forEach(i=>$(i).addEventListener('input',()=>{sDirty=true;sDraft.repeat={enabled:$('rOn').checked,days:+$('rDays').value||30,mults:[1,+$('rM2').value||1,+$('rM3').value||1]}}));
+$('sMax').addEventListener('input',()=>{if($('sMax').readOnly)return;sDirty=true;sDraft.max_fine=Math.max(0,+$('sMax').value||0);calc()});
 $('sRk').addEventListener('input',()=>{sDirty=true;sDraft.rating_k=$('sRk').value});
 $('sSeq').addEventListener('change',()=>{sDirty=true;sDraft.seq=$('sSeq').checked});
 $('sCap').addEventListener('change',()=>{sDirty=true;sDraft.cap_pct=+$('sCap').value;calc()});
@@ -815,7 +819,7 @@ $('sAddRow').addEventListener('click',()=>{sDirty=true;const last=sDraft.scale[s
 $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(!isEditor())return;const bid=$('sTarget').value;
   const cs=cleanScale(sDraft.scale);if(cs.errs.length)return msg('sMsg','Не сохранено: '+cs.errs.join('; ')+'.','bad');const scale=cs.out;
   if(new Set(scale.map(s=>s.from)).size!==scale.length)return msg('sMsg','Два порога начинаются с одного числа баллов — исправьте.','bad');
-  const data={fine_mode:$('sMode').value,rate:Math.max(0,+$('sRate').value||0),cap_pct:+$('sCap').value,level_window:$('sWin').value,level_days:Math.min(730,Math.max(7,+$('sDays').value||90)),repeat:{enabled:$('rOn').checked,days:Math.min(365,Math.max(1,+$('rDays').value||30)),mults:[1,Math.max(1,+$('rM2').value||1),Math.max(1,+$('rM3').value||1)]},scale};
+  const data={fine_mode:$('sMode').value,rate:Math.max(0,+$('sRate').value||0),max_fine:Math.max(0,+sDraft.max_fine||0),cap_pct:+$('sCap').value,level_window:$('sWin').value,level_days:Math.min(730,Math.max(7,+$('sDays').value||90)),repeat:{enabled:$('rOn').checked,days:Math.min(365,Math.max(1,+$('rDays').value||30)),mults:[1,Math.max(1,+$('rM2').value||1),Math.max(1,+$('rM3').value||1)]},scale};
   let error;if(!bid)({error}=await sb.from('settings').update({...data,rating_k:Math.min(100,Math.max(0,+$('sRk').value||0)),code_rules:{...(gcfg.code_rules||{}),sequence:$('sSeq').checked}}).eq('id',1));else({error}=await sb.from('branches').update({settings:$('sOwn').checked?data:null}).eq('id',bid));
   if(error)return msg('sMsg',errText(error),'bad');await loadStatic();await loadEntries();sDirty=false;renderAll();$('sTarget').value=bid;loadDraft();msg('sMsg','Сохранено.','ok')});
 
