@@ -114,7 +114,7 @@ details summary{cursor:pointer}
 .calc label{width:150px}.calc .res b{font:800 20px Montserrat,var(--font)}
 .combo{position:relative;display:grid;gap:4px;min-width:0}
 .combo>label{display:block}
-table.perm td.c,table.perm th.c{text-align:center;width:120px}table.perm input{width:18px;height:18px;accent-color:var(--accent)}table.perm tr.grp td{background:var(--surface2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
+table.perm td.c,table.perm th.c{text-align:center;width:120px}table.perm input{width:18px;height:18px;accent-color:var(--accent)}tr.secrow td{background:var(--surface2);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink);padding:8px 10px}table.perm tr.grp td{background:var(--surface2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
 .vslot{display:grid;grid-template-columns:1fr 78px;gap:8px;align-items:end;min-width:0}
 .pop{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -8px rgba(0,0,0,.35);max-height:min(75vh,640px);overflow:auto;overscroll-behavior:contain}
@@ -477,7 +477,7 @@ function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+
 async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
   perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
   if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k};
-  catalog=(b.data||[]).map(v=>({...v,points:+v.points}));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
+  catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
   const{data,error}=await sb.from('entries').select('*').gte('date',from).lt('date',r.next).order('date',{ascending:false}).order('created_at',{ascending:false}).limit(5000);if(error)throw error;allEntries=(data||[]).map(e=>({...e,total:+e.total,points:+e.points}))}
@@ -497,6 +497,8 @@ const monthEntries=()=>{const r=monthRange();return allEntries.filter(e=>e.date>
 // код: 1.14М = 1.14m = 1,14м = 1-14 М — буквы русские/латинские и регистр не важны
 const LAT2CYR={a:'а',b:'в',c:'с',e:'е',h:'н',k:'к',m:'м',o:'о',p:'р',t:'т',x:'х',y:'у'};
 const normCode=c=>String(c||'').trim().toLowerCase().replace(/ё/g,'е').replace(/[a-z]/g,ch=>LAT2CYR[ch]||ch).replace(/\s*[,\-\/]\s*|\s+(?=\d)/g,'.').replace(/\s+/g,'');
+const SEC_ORDER=['Общие','Кассиры и менеджеры','Менеджеры'];const secRank=x=>{const i=SEC_ORDER.indexOf(x);return i<0?99:i};
+const sortCat=L=>L.sort((a,b)=>secRank(a.section)-secRank(b.section)||String(a.section||'').localeCompare(String(b.section||''),'ru')||a.code.localeCompare(b.code,'ru',{numeric:true}));
 const byCode=c=>{const n=normCode(c);return n?catalog.find(v=>normCode(v.code)===n):undefined};
 const empById=id=>emps.find(e=>e.id===id);
 const norm=s=>s.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
@@ -652,15 +654,15 @@ function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(cat
   $('cNote').textContent=(ed?'Баллы и отметку «серьёзное» можно менять прямо в таблице; уже сделанные записи не пересчитываются. ':'')+'«Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
   const q=$('cSearch').value.trim().toLowerCase(),s=sel.value;const list=catalog.filter(v=>(!s||(s==='__sev'?v.severe:v.section===s))&&(!q||normCode(v.code).startsWith(normCode(q))||(v.code+' '+v.name).toLowerCase().includes(q)));
   const upd=async(v,patch,revert)=>{const{error}=await sb.from('violations').update(patch).eq('code',v.code);if(error){revert();$('cNote').textContent=errText(error)}else{Object.assign(v,patch);renderViolList()}};
-  $('cList').replaceChildren(tbl(['Код','Нарушение','Раздел','Баллы','Серьёзное',''],list.map(v=>{let pts,sev;
+  $('cList').replaceChildren(tbl(['Код','Нарушение','Раздел','Баллы','Серьёзное',''],list.flatMap((v,i)=>{const hd=(s!=='__sev'&&!s&&(i===0||list[i-1].section!==v.section))?h('tr',{class:'secrow'},h('td',{colspan:'6',text:v.section||'Без раздела'})):null;let pts,sev;
       if(ed){pts=h('input',{type:'number',min:'0',step:'0.5',value:v.points,style:'width:84px','aria-label':'Баллы'});pts.addEventListener('change',()=>{const p=+pts.value;if(!(p>=0)||p===v.points){pts.value=v.points;return}upd(v,{points:p},()=>pts.value=v.points)});
         sev=h('input',{type:'checkbox','aria-label':'Серьёзное',style:'width:auto'});sev.checked=v.severe;sev.addEventListener('change',()=>upd(v,{severe:sev.checked},()=>sev.checked=v.severe))}
       else{pts=document.createTextNode(num(v.points));sev=v.severe?h('span',{class:'ctl bad',text:'да'}):document.createTextNode('')}
-      return h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))}),[3]))}
+      return [hd,h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))].filter(Boolean)}),[3]))}
 ['cSearch','cSec'].forEach(i=>$(i).addEventListener('input',renderCatalog));
 $('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=normCode($('caCode').value).toUpperCase();if(byCode(code))return msg('caMsg','Такой код уже есть.');
   const item={code,name:$('caName').value.trim(),section:$('caSec').value.trim(),points:+$('caPts').value||0,severe:$('caSev').checked,sort:(catalog.reduce((m,v)=>Math.max(m,v.sort||0),0)+1)};
-  const{error}=await sb.from('violations').insert(item);if(error)return msg('caMsg',errText(error),'bad');catalog.push(item);msg('caMsg','Добавлено: '+code,'ok');$('cAdd').reset();renderViolList();renderCatalog()});
+  const{error}=await sb.from('violations').insert(item);if(error)return msg('caMsg',errText(error),'bad');catalog.push(item);catalog=sortCat(catalog);msg('caMsg','Добавлено: '+code,'ok');$('cAdd').reset();renderViolList();renderCatalog()});
 
 /* ---------- настройки ---------- */
 let sDraft=null,sDirty=false;
