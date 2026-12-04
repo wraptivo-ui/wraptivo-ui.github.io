@@ -201,9 +201,9 @@ td.barc{position:relative}
         <label>Сотрудник<select id="fEmp" required></select></label>
       </div>
       <div class="vgrid">
-        <div class="vslot"><div class="combo"><label for="fViol1">Нарушение 1</label><input id="fViol1" class="fViol" data-k="1" autocomplete="off" required placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop1" aria-autocomplete="list"><div id="violPop1" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty1" class="fQty" min="1" step="1" value="1"></label></div>
-        <div class="vslot"><div class="combo"><label for="fViol2">Нарушение 2</label><input id="fViol2" class="fViol" data-k="2" autocomplete="off" placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop2" aria-autocomplete="list"><div id="violPop2" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty2" class="fQty" min="1" step="1" value="1"></label></div>
-        <div class="vslot"><div class="combo"><label for="fViol3">Нарушение 3</label><input id="fViol3" class="fViol" data-k="3" autocomplete="off" placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop3" aria-autocomplete="list"><div id="violPop3" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty3" class="fQty" min="1" step="1" value="1"></label></div>
+        <div class="vslot"><div class="combo"><label for="fViol1">Нарушение 1</label><input id="fViol1" class="fViol" data-k="1" autocomplete="off" required placeholder="1.01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop1" aria-autocomplete="list"><div id="violPop1" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty1" class="fQty" min="1" step="1" value="1"></label></div>
+        <div class="vslot"><div class="combo"><label for="fViol2">Нарушение 2</label><input id="fViol2" class="fViol" data-k="2" autocomplete="off" placeholder="1.01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop2" aria-autocomplete="list"><div id="violPop2" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty2" class="fQty" min="1" step="1" value="1"></label></div>
+        <div class="vslot"><div class="combo"><label for="fViol3">Нарушение 3</label><input id="fViol3" class="fViol" data-k="3" autocomplete="off" placeholder="1.01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop3" aria-autocomplete="list"><div id="violPop3" class="pop hide" role="listbox"></div></div><label>Кол-во<input type="number" id="fQty3" class="fQty" min="1" step="1" value="1"></label></div>
       </div>
       <label style="margin-top:12px">Комментарий<input id="fCom" placeholder="Необязательно"></label>
       <div class="actions"><button class="btn" type="submit">Записать</button><span class="preview" id="fPrev"></span></div>
@@ -211,8 +211,8 @@ td.barc{position:relative}
     </form>
     <details class="card" id="bulkCard">
       <summary><b>Быстрый ввод по шаблону</b> <span class="muted">— например, из Telegram</span></summary>
-      <p class="sub" style="margin-top:10px">Одна строка — одно нарушение: <b>[дата |] код | ФИО | количество | комментарий</b>. Пример: <span class="mono">25.11 | О-01 | Иванов Алексей | 1 | опоздал на 20 мин</span></p>
-      <textarea id="bulk" placeholder="О-01 | Иванов Алексей&#10;27.11 | М-03 | Сидоров Тимур | 6 | нет ценников"></textarea>
+      <p class="sub" style="margin-top:10px">Одна строка — одно нарушение: <b>[дата |] код | ФИО | количество | комментарий</b>. Пример: <span class="mono">25.11 | 1.01 | Иванов Алексей | 1 | опоздал на 20 мин</span></p>
+      <textarea id="bulk" placeholder="1.01 | Иванов Алексей&#10;27.11 | 3.03 | Сидоров Тимур | 6 | нет ценников&#10;1.14м | Каримова Н."></textarea>
       <div class="actions"><button class="ghost" type="button" id="bulkCheck">Разобрать строки</button><button class="btn hide" type="button" id="bulkSave">Записать всё</button></div>
       <div id="bulkOut"></div>
     </details>
@@ -281,7 +281,7 @@ td.barc{position:relative}
     <form class="card hide" id="cAdd">
       <h2>Добавить нарушение</h2>
       <div class="fgrid">
-        <label>Код<input id="caCode" required placeholder="О-41"></label>
+        <label>Код<input id="caCode" required placeholder="1.41 или 1.41М"></label>
         <label class="wide">Название<input id="caName" required></label>
         <label>Раздел<input id="caSec" list="secList" required><datalist id="secList"></datalist></label>
         <label>Баллы<input id="caPts" type="number" min="0" step="0.5" required></label>
@@ -494,7 +494,10 @@ setInterval(()=>{if(!document.hidden&&me&&myRole)refreshEntries()},60000);
 const inBranch=x=>curBranch?x.branch_id===curBranch:(!limited()||myBranches.includes(x.branch_id));
 const visEmps=()=>emps.filter(inBranch);
 const monthEntries=()=>{const r=monthRange();return allEntries.filter(e=>e.date>=r.from&&e.date<r.next&&inBranch(e))};
-const byCode=c=>catalog.find(v=>v.code.toLowerCase()===String(c).trim().toLowerCase());
+// код: 1.14М = 1.14m = 1,14м = 1-14 М — буквы русские/латинские и регистр не важны
+const LAT2CYR={a:'а',b:'в',c:'с',e:'е',h:'н',k:'к',m:'м',o:'о',p:'р',t:'т',x:'х',y:'у'};
+const normCode=c=>String(c||'').trim().toLowerCase().replace(/ё/g,'е').replace(/[a-z]/g,ch=>LAT2CYR[ch]||ch).replace(/\s*[,\-\/]\s*|\s+(?=\d)/g,'.').replace(/\s+/g,'');
+const byCode=c=>{const n=normCode(c);return n?catalog.find(v=>normCode(v.code)===n):undefined};
 const empById=id=>emps.find(e=>e.id===id);
 const norm=s=>s.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
 const findEmp=name=>visEmps().find(e=>norm(e.name)===norm(name));
@@ -512,7 +515,7 @@ let popItems=[],popIdx=-1;
 const VK=[1,2,3];
 function renderViolList(){for(const k of VK)if(!$('violPop'+k).classList.contains('hide'))openPop(k)}
 function openPop(k){const inp=$('fViol'+k),pop=$('violPop'+k);for(const j of VK)if(j!==k)closePop(j);const q=inp.value.trim().toLowerCase();const exact=violFromInput(inp.value);
-  const list=(!q||exact)?catalog:catalog.filter(v=>v.code.toLowerCase().startsWith(q)||(v.code+' '+v.name).toLowerCase().includes(q));
+  const nq=normCode(q);const list=(!q||exact)?catalog:catalog.filter(v=>normCode(v.code).startsWith(nq)||(v.code+' '+v.name).toLowerCase().includes(q));
   popK=k;popItems=list;popIdx=exact?list.indexOf(exact):(q&&list.length?0:-1);
   const rows=[];let sec=null;for(const [i,v] of list.entries()){if(!q&&v.section!==sec){sec=v.section;rows.push(h('div',{class:'grp',text:sec||'Без раздела'}))}
     rows.push(h('div',{class:'o'+(i===popIdx?' on':''),role:'option','data-i':i,onmousedown:ev=>{ev.preventDefault();pickViol(k,i)}},h('span',{class:'c',text:v.code}),h('span',{class:'n',title:v.name,text:v.name}),h('span',{class:'p',text:num(v.points)+' б.'}),v.severe?h('span',{class:'s',text:'серьёзное'}):''))}
@@ -562,7 +565,7 @@ $('entryForm').addEventListener('submit',async e=>{e.preventDefault();
 let bulkRows=[];
 function parseDate(s){const m=s.trim().match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);if(!m)return null;let y=m[3]?+m[3]:+$('fDate').value.slice(0,4);if(y<100)y+=2000;const d=new Date(y,+m[2]-1,+m[1]);if(d.getMonth()!==+m[2]-1)return null;return y+'-'+pad(m[2])+'-'+pad(m[1])}
 $('bulkCheck').addEventListener('click',()=>{bulkRows=[];const out=[];
-  for(const [i,line] of $('bulk').value.split('\n').entries()){if(!line.trim())continue;const parts=line.replace(/^#н\s*/i,'').split('|').map(s=>s.trim());let date=$('fDate').value;const d=parseDate(parts[0]);if(d){date=d;parts.shift()}
+  for(const [i,line] of $('bulk').value.split('\n').entries()){if(!line.trim())continue;const parts=line.replace(/^#н\s*/i,'').split('|').map(s=>s.trim());let date=$('fDate').value;const d=(byCode(parts[0])&&!byCode(parts[1]||''))?null:parseDate(parts[0]);if(d){date=d;parts.shift()}
     const [code,name,qty,...rest]=parts;const v=code&&byCode(code),emp=name&&findEmp(name);const q=Math.max(1,Math.round(+qty||1));let err='';
     if(!v)err='код «'+(code||'')+'» не найден';else if(!emp)err='сотрудник «'+(name||'')+'» не найден';
     out.push({i:i+1,err,date,v,emp,q});if(!err)bulkRows.push({date,v,emp,q,com:rest.join(' | ')})}
@@ -647,7 +650,7 @@ $('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$
 function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(catalog.map(v=>v.section))];const sel=$('cSec'),cur=sel.value;sel.replaceChildren(h('option',{value:'',text:'Все разделы'}),h('option',{value:'__sev',text:'Только серьёзные'}),...secs.map(s=>h('option',{value:s,text:s})));sel.value=cur;$('secList').replaceChildren(...secs.map(s=>h('option',{value:s})));
   $('cAdd').classList.toggle('hide',!ed);
   $('cNote').textContent=(ed?'Баллы и отметку «серьёзное» можно менять прямо в таблице; уже сделанные записи не пересчитываются. ':'')+'«Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
-  const q=$('cSearch').value.trim().toLowerCase(),s=sel.value;const list=catalog.filter(v=>(!s||(s==='__sev'?v.severe:v.section===s))&&(!q||(v.code+' '+v.name).toLowerCase().includes(q)));
+  const q=$('cSearch').value.trim().toLowerCase(),s=sel.value;const list=catalog.filter(v=>(!s||(s==='__sev'?v.severe:v.section===s))&&(!q||normCode(v.code).startsWith(normCode(q))||(v.code+' '+v.name).toLowerCase().includes(q)));
   const upd=async(v,patch,revert)=>{const{error}=await sb.from('violations').update(patch).eq('code',v.code);if(error){revert();$('cNote').textContent=errText(error)}else{Object.assign(v,patch);renderViolList()}};
   $('cList').replaceChildren(tbl(['Код','Нарушение','Раздел','Баллы','Серьёзное',''],list.map(v=>{let pts,sev;
       if(ed){pts=h('input',{type:'number',min:'0',step:'0.5',value:v.points,style:'width:84px','aria-label':'Баллы'});pts.addEventListener('change',()=>{const p=+pts.value;if(!(p>=0)||p===v.points){pts.value=v.points;return}upd(v,{points:p},()=>pts.value=v.points)});
@@ -655,7 +658,7 @@ function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(cat
       else{pts=document.createTextNode(num(v.points));sev=v.severe?h('span',{class:'ctl bad',text:'да'}):document.createTextNode('')}
       return h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))}),[3]))}
 ['cSearch','cSec'].forEach(i=>$(i).addEventListener('input',renderCatalog));
-$('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=$('caCode').value.trim();if(byCode(code))return msg('caMsg','Такой код уже есть.');
+$('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=normCode($('caCode').value).toUpperCase();if(byCode(code))return msg('caMsg','Такой код уже есть.');
   const item={code,name:$('caName').value.trim(),section:$('caSec').value.trim(),points:+$('caPts').value||0,severe:$('caSev').checked,sort:(catalog.reduce((m,v)=>Math.max(m,v.sort||0),0)+1)};
   const{error}=await sb.from('violations').insert(item);if(error)return msg('caMsg',errText(error),'bad');catalog.push(item);msg('caMsg','Добавлено: '+code,'ok');$('cAdd').reset();renderViolList();renderCatalog()});
 
