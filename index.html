@@ -369,6 +369,22 @@ td.barc{position:relative}
       <div id="uMsg"></div><div id="uCode"></div>
     </form>
     <div class="card"><h2>Кто имеет доступ</h2><div id="uList"></div></div>
+    <div class="card hide" id="botCard">
+      <h2>Telegram-бот</h2>
+      <p class="sub">Бот читает в группе сообщения по шаблону и сам записывает нарушения в журнал (с пометкой «Telegram»). Шаблон: <span class="mono">#н [дата] [филиал] код ФИО [кол-во] [комментарий]</span>, например <span class="mono">#н Ц-1 1.01 Абдуллаев Мухамад 2 опоздал</span>. ФИО с пропущенной или лишней буквой бот понимает сам. Каждая строка — отдельное нарушение.</p>
+      <div class="bar" style="align-items:end;margin-bottom:8px">
+        <label>Кто может записывать через бота<select id="botMode"><option value="linked">Только привязанные (Telegram ID ниже в таблице)</option><option value="any">Любой участник группы</option></select></label>
+        <div id="botChat" style="padding-bottom:6px"></div>
+      </div>
+      <details class="hint"><summary>Как подключить (один раз)</summary><ol class="sub" style="margin:6px 0 0;padding-left:18px">
+        <li>В Telegram у @BotFather: <b>/newbot</b> → имя → получите токен. Там же <b>/setprivacy</b> → бот → <b>Disable</b>.</li>
+        <li>Токен вставьте в Supabase: проект → Edge Functions → Secrets → секрет <b>TG_BOT_TOKEN</b>.</li>
+        <li>Откройте ссылку <a id="botSetup" target="_blank" rel="noopener">«Включить бота»</a> — должно появиться «Готово! Бот подключён».</li>
+        <li>Добавьте бота в группу. Каждый, кто будет писать, отправляет боту <b>/id</b> — впишите этот номер в колонку «Telegram ID» в таблице выше.</li>
+        <li>Владелец или админ отправляет в группе <b>/bind</b> — группа привязана. Подсказка по шаблону в группе: <b>/help</b>.</li>
+      </ol></details>
+      <div id="botMsg"></div>
+    </div>
     <div class="card hide" id="pCard">
       <h2>Возможности ролей</h2>
       <p class="sub">Отметьте, что может каждая роль. Менять это можете только вы. У владельца всегда все возможности. Филиалы для управляющих и «Просмотр» по-прежнему задаются каждому человеку отдельно.</p>
@@ -494,7 +510,7 @@ const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolea
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
 async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
   perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
-  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:1,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,max_fine:a.data.max_fine==null?1000000:+a.data.max_fine,code_rules:a.data.code_rules||{sequence:true}};
+  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:1,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,max_fine:a.data.max_fine==null?1000000:+a.data.max_fine,code_rules:a.data.code_rules||{sequence:true},tg_chat_id:a.data.tg_chat_id,tg_mode:a.data.tg_mode||'linked'};
   catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points,weight:v.weight==null?+v.points:+v.weight})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
@@ -520,7 +536,110 @@ const sortCat=L=>L.sort((a,b)=>secRank(a.section)-secRank(b.section)||String(a.s
 const byCode=c=>{const n=normCode(c);return n?catalog.find(v=>normCode(v.code)===n):undefined};
 const empById=id=>emps.find(e=>e.id===id);
 const norm=s=>s.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
-const findEmp=name=>visEmps().find(e=>norm(e.name)===norm(name));
+// нечёткий поиск (как у бота): пропущенные/двойные буквы, порядок слов, без отчества
+// буквы: ё→е, узбекские ў қ ғ ҳ → у к г х, без ъ ь, повторы схлопываются (Мухаммад = Мухамад)
+function normWord(w) {
+  return String(w || '').toLowerCase().replace(/ё/g, 'е').replace(/ў/g, 'у').replace(/қ/g, 'к').replace(/ғ/g, 'г').replace(/ҳ/g, 'х')
+    .replace(/[ʻʼ'’`ъь\-]/g, '').replace(/(.)\1+/g, '$1');
+}
+function lev(a, b) {
+  if (a === b) return 0; const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+const allow = len => len <= 3 ? 0 : len <= 6 ? 1 : 2;
+// насколько слово похоже: 0 — точно, 1–2 — опечатка/пропущенная буква, null — не похоже
+function wordDist(a, b) {
+  const x = normWord(a), y = normWord(b); if (!x || !y) return null;
+  if (x === y) return 0;
+  const d = lev(x, y); return d <= allow(Math.max(x.length, y.length)) ? d : null;
+}
+// поиск сотрудника: каждое введённое слово должно совпасть с отдельным словом ФИО (порядок не важен, отчество можно не писать)
+function findEmployee(name, emps) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return { emp: null, cands: [] };
+  const scored = [];
+  for (const e of emps) {
+    const ew = String(e.name).trim().split(/\s+/);
+    if (words.length > ew.length) continue;
+    let total = 0, ok = true; const used = new Set();
+    for (const w of words) {
+      let best = null, bi = -1;
+      ew.forEach((x, i) => { if (used.has(i)) return; const d = wordDist(w, x); if (d != null && (best == null || d < best)) { best = d; bi = i } });
+      if (best == null) { ok = false; break } used.add(bi); total += best;
+    }
+    if (ok && (words.length >= 2 || ew.length === 1 || total === 0)) scored.push({ e, total, one: words.length === 1 });
+  }
+  scored.sort((a, b) => a.total - b.total);
+  if (!scored.length) {
+    // подсказка: похожие по фамилии
+    const w0 = words[0]; const sugg = emps.map(e => ({ e, d: Math.min(...String(e.name).split(/\s+/).map(x => lev(normWord(w0), normWord(x)))) })).filter(x => x.d <= 3).sort((a, b) => a.d - b.d).slice(0, 3).map(x => x.e);
+    return { emp: null, cands: [], sugg };
+  }
+  const best = scored.filter(s => s.total === scored[0].total);
+  if (scored[0].one && scored.length > 1) return { emp: null, cands: scored.map(s => s.e) };
+  if (best.length > 1) return { emp: null, cands: best.map(s => s.e) };
+  return { emp: scored[0].e, cands: [], fuzzy: scored[0].total > 0 };
+}
+function findBranch(text, branches) {
+  const t = String(text || '').trim(); if (!t) return { br: null };
+  const nt = normWord(t.replace(/\s+/g, ''));
+  let best = null, bd = 99;
+  for (const b of branches) {
+    const nb = normWord(String(b.name).replace(/\s+/g, ''));
+    if (nb === nt) return { br: b };
+    const d = nb.startsWith(nt) && nt.length >= 3 ? 0.5 : lev(nb, nt);
+    if (d < bd) { bd = d; best = b }
+  }
+  return bd <= allow(nt.length) || bd === 0.5 ? { br: best } : { br: null };
+}
+function bdParseDate(s, today) {
+  const m = String(s).trim().match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/); if (!m) return null;
+  let y = m[3] ? +m[3] : +today.slice(0, 4); if (y < 100) y += 2000;
+  const d = new Date(Date.UTC(y, +m[2] - 1, +m[1])); if (d.getUTCMonth() !== +m[2] - 1) return null;
+  return y + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+}
+// строка шаблона: [дата] [филиал] код ФИО [кол-во] [комментарий]
+function parseLine(line, ctx) {
+  const { catalog, emps, branches, today } = ctx;
+  const byCode = c => { const n = normCode(c); return n ? catalog.find(v => normCode(v.code) === n) : null };
+  let raw = String(line).replace(/^\s*[#\/]н(?=[\s:]|$)[:\s]*/i, '').replace(/[|;]/g, ' ').trim();
+  if (!raw) return { skip: true };
+  const tok = raw.split(/\s+/);
+  let i = 0, date = today;
+  const ci = tok.findIndex((t, k) => byCode(t) && !(k === 0 && bdParseDate(t, today) && tok.slice(1).some(byCode)));
+  if (ci < 0) return { err: 'не найден код нарушения (например 1.01)' };
+  const d0 = bdParseDate(tok[0], today);
+  if (d0 && ci > 0) { date = d0; i = 1 }
+  const brText = tok.slice(i, ci).join(' ');
+  const v = byCode(tok[ci]);
+  const rest = tok.slice(ci + 1);
+  const nameW = []; let k = 0;
+  while (k < rest.length && /^[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳʻʼ'’\-]+$/.test(rest[k]) && nameW.length < 4) { nameW.push(rest[k]); k++ }
+  let qty = 1; if (k < rest.length && /^\d+$/.test(rest[k])) { qty = Math.max(1, +rest[k]); k++ }
+  const comment = rest.slice(k).join(' ').trim();
+  let br = null, pool = emps;
+  if (brText) { const f = findBranch(brText, branches); if (!f.br) return { err: 'филиал «' + brText + '» не найден' }; br = f.br; pool = emps.filter(e => e.branch_id === br.id) }
+  // ФИО может «захватить» первое слово комментария — пробуем 4, 3, 2 слова
+  let found = null, tried = null;
+  for (let n = Math.min(nameW.length, 4); n >= 1; n--) {
+    const r = findEmployee(nameW.slice(0, n).join(' '), pool);
+    if (r.emp) { found = r; const extra = nameW.slice(n).join(' '); return { date, code: v, emp: r.emp, qty, comment: [extra, comment].filter(Boolean).join(' '), branch: br, fuzzy: r.fuzzy } }
+    if (r.cands.length) { tried = r; break }
+    if (!tried) tried = r;
+  }
+  const nm = nameW.join(' ');
+  if (!nm) return { err: 'после кода не указано ФИО' };
+  if (tried && tried.cands && tried.cands.length) return { err: 'по «' + nm + '» найдено несколько: ' + tried.cands.map(e => e.name + (e.branch_id ? ' (' + ((branches.find(b => b.id === e.branch_id) || {}).name || '') + ')' : '')).join(', ') + ' — уточните (добавьте имя или филиал)' };
+  return { err: 'сотрудник «' + nm + '» не найден' + (br ? ' в филиале «' + br.name + '»' : '') + (tried && tried.sugg && tried.sugg.length ? '. Может быть: ' + tried.sugg.map(e => e.name).join(', ') + '?' : '') };
+}
+
+const findEmp=name=>{const ex=visEmps().find(e=>norm(e.name)===norm(name));if(ex)return ex;const r=findEmployee(name,visEmps());return r.emp||null};
 function violFromInput(v){const code=v.split('·')[0].trim();return byCode(code)||catalog.find(x=>x.name.toLowerCase()===v.trim().toLowerCase())}
 function branchOptions(sel,{all,none,cur,list}){const L=list||branches;sel.replaceChildren(...(all?[h('option',{value:'',text:all})]:[]),...(none?[h('option',{value:'',text:none})]:[]),...L.map(b=>h('option',{value:b.id,text:b.name})));sel.value=cur??''}
 function renderBranchSelect(){const L=myBrList();const w=$('branchWrap');if(!L.length||(limited()&&L.length===1)){w.classList.add('hide');return}w.classList.remove('hide');branchOptions($('branch'),{all:limited()?'Все мои филиалы':'Все филиалы',cur:curBranch,list:L})}
@@ -592,7 +711,8 @@ $('entryForm').addEventListener('submit',async e=>{e.preventDefault();
 let bulkRows=[];
 function parseDate(s){const m=s.trim().match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);if(!m)return null;let y=m[3]?+m[3]:+$('fDate').value.slice(0,4);if(y<100)y+=2000;const d=new Date(y,+m[2]-1,+m[1]);if(d.getMonth()!==+m[2]-1)return null;return y+'-'+pad(m[2])+'-'+pad(m[1])}
 $('bulkCheck').addEventListener('click',()=>{bulkRows=[];const out=[];
-  for(const [i,line] of $('bulk').value.split('\n').entries()){if(!line.trim())continue;const parts=line.replace(/^#н\s*/i,'').split('|').map(s=>s.trim());let date=$('fDate').value;const d=(byCode(parts[0])&&!byCode(parts[1]||''))?null:parseDate(parts[0]);if(d){date=d;parts.shift()}
+  for(const [i,line] of $('bulk').value.split('\n').entries()){if(!line.trim())continue;
+    if(/^\s*[#\/]н(?=[\s:]|$)/i.test(line)&&!line.includes('|')){const r=parseLine(line,{catalog,emps:visEmps(),branches:myBrList(),today:today()});if(r.skip)continue;let err=r.err||'';if(!err){const dc=dateCheck(r.emp,r.date);if(dc)err=dc}out.push({i:i+1,err,date:r.date||today(),v:r.code,emp:r.emp,q:r.qty||1});if(!err)bulkRows.push({date:r.date,v:r.code,emp:r.emp,q:r.qty,com:r.comment||''});continue}const parts=line.replace(/^#н\s*/i,'').split('|').map(s=>s.trim());let date=$('fDate').value;const d=(byCode(parts[0])&&!byCode(parts[1]||''))?null:parseDate(parts[0]);if(d){date=d;parts.shift()}
     const [code,name,qty,...rest]=parts;const v=code&&byCode(code),emp=name&&findEmp(name);const q=Math.max(1,Math.round(+qty||1));let err='';
     if(!v)err='код «'+(code||'')+'» не найден';else if(!emp)err='сотрудник «'+(name||'')+'» не найден';else{const dc=dateCheck(emp,date);if(dc)err=dc}
     out.push({i:i+1,err,date,v,emp,q});if(!err)bulkRows.push({date,v,emp,q,com:rest.join(' | ')})}
@@ -847,10 +967,20 @@ async function createPinUser({name,role,branches:br}){const pin=newPin();const c
   const{error:e1}=await sb.from('app_users').insert({email:cr.email,display_name:name,role,branches:br,pin,login_type:'code',active:true});if(e1)throw e1;
   const{error:e2}=await tmpClient().auth.signUp(cr);if(e2){await sb.from('app_users').delete().eq('email',cr.email);throw e2}
   return pin}
+function tgCell(u,guard){if(guard)return h('span',{class:'muted',text:u.tg_user_id?'привязан':'—'});const i=h('input',{type:'text',inputmode:'numeric',value:u.tg_user_id??'',placeholder:'напр. 123456789',style:'width:130px','aria-label':'Telegram ID'});
+  i.addEventListener('change',async()=>{const t=i.value.trim();if(t&&!/^\d{5,15}$/.test(t)){i.style.borderColor='var(--bad)';msg('uMsg','Telegram ID — только цифры. Человек узнаёт его, отправив боту /id.','bad');return}
+    if(t&&users.some(x=>x.email!==u.email&&String(x.tg_user_id)===t)){i.style.borderColor='var(--bad)';msg('uMsg','Этот Telegram ID уже привязан к другому человеку.','bad');return}
+    const{error}=await sb.from('app_users').update({tg_user_id:t?+t:null}).eq('email',u.email);if(error){i.style.borderColor='var(--bad)';msg('uMsg',errText(error),'bad')}else{u.tg_user_id=t?+t:null;i.style.borderColor='';msg('uMsg','Telegram '+(t?'привязан':'отвязан')+': '+(u.display_name||u.email),'ok')}});return i}
+const BOT_URL=SB_URL+'/functions/v1/tg-bot';
+function renderBot(){const c=$('botCard');c.classList.toggle('hide',!isTrueOwner()&&myRole!=='admin');if(c.classList.contains('hide'))return;
+  $('botMode').value=gcfg.tg_mode||'linked';$('botMode').disabled=!isEditor();
+  $('botChat').replaceChildren(gcfg.tg_chat_id?h('span',{},h('span',{class:'pill l1',text:'группа привязана'}),' ',h('span',{class:'muted',text:'ID '+gcfg.tg_chat_id}),' ',isEditor()?delBtn(async()=>{const{error}=await sb.from('settings').update({tg_chat_id:null}).eq('id',1);if(error)return msg('botMsg',errText(error),'bad');gcfg.tg_chat_id=null;renderBot();msg('botMsg','Группа отвязана. Чтобы привязать снова — отправьте /bind в нужной группе.','ok')},'Отвязать'):''):h('span',{class:'pill l3',text:'группа не привязана — отправьте /bind в группе'}));
+  $('botSetup').href=BOT_URL+'?setup=1'}
+$('botMode').addEventListener('change',async()=>{const v=$('botMode').value;const{error}=await sb.from('settings').update({tg_mode:v}).eq('id',1);if(error){msg('botMsg',errText(error),'bad');$('botMode').value=gcfg.tg_mode||'linked';return}gcfg.tg_mode=v;msg('botMsg','Сохранено.','ok')});
 const roleAllowed=k=>k!=='owner'&&(isTrueOwner()||(k==='admin'?can('users_admins'):can('users_staff')));
-function renderAccess(){if(!isOwner())return;for(const o of $('uRole').options)o.hidden=o.disabled=!roleAllowed(o.value);if(!roleAllowed($('uRole').value)){const f=[...$('uRole').options].find(o=>!o.disabled);if(f)$('uRole').value=f.value}$('uForm').classList.toggle('hide',![...$('uRole').options].some(o=>!o.disabled));renderPerms();getNewBr=brPicker($('uBranches'),null);
+function renderAccess(){if(!isOwner())return;renderBot();for(const o of $('uRole').options)o.hidden=o.disabled=!roleAllowed(o.value);if(!roleAllowed($('uRole').value)){const f=[...$('uRole').options].find(o=>!o.disabled);if(f)$('uRole').value=f.value}$('uForm').classList.toggle('hide',![...$('uRole').options].some(o=>!o.disabled));renderPerms();getNewBr=brPicker($('uBranches'),null);
   const sorted=[...users].sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:(a.display_name||'').localeCompare(b.display_name||'','ru')));
-  $('uList').replaceChildren(tbl(['Имя','Доступ','Филиалы','Код','Статус',''],sorted.map(u=>{const self=u.email===me.email.toLowerCase();const isCode=u.login_type==='code';const guard=!isTrueOwner()&&(u.role==='owner'||(u.role==='admin'?!can('users_admins'):!can('users_staff')));
+  $('uList').replaceChildren(tbl(['Имя','Доступ','Филиалы','Код','Telegram ID','Статус',''],sorted.map(u=>{const self=u.email===me.email.toLowerCase();const isCode=u.login_type==='code';const guard=!isTrueOwner()&&(u.role==='owner'||(u.role==='admin'?!can('users_admins'):!can('users_staff')));
     const locked=self||guard||u.role==='owner';const role=h('select',{disabled:locked},...Object.entries(ROLES).filter(([k])=>k===u.role||roleAllowed(k)).map(([k,v])=>h('option',{value:k,text:v})));role.value=u.role;
     role.addEventListener('change',async()=>{const{error}=await sb.from('app_users').update({role:role.value}).eq('email',u.email);if(error){role.value=u.role;msg('uMsg',errText(error),'bad')}else u.role=role.value});
     let brCell;if(u.role==='owner'||u.role==='admin')brCell=h('span',{class:'muted',text:'все'});else{const box=h('div',{class:'chips'});const get=brPicker(box,Array.isArray(u.branches)&&u.branches.length?u.branches:null);
@@ -858,7 +988,7 @@ function renderAccess(){if(!isOwner())return;for(const o of $('uRole').options)o
     const newCode=isCode&&!guard?delBtn(async b=>{b.disabled=true;try{const pin=await createPinUser({name:u.display_name||'',role:u.role,branches:u.branches});await sb.from('app_users').delete().eq('email',u.email);showCode(u.display_name||'',pin);await loadUsers();renderAccess()}catch(err){b.disabled=false;msg('uMsg',authErr(err),'bad')}},'Новый код'):'';
     const act=self?h('span',{class:'pill',text:'это вы'}):guard?'':h('button',{class:'mini',type:'button',text:u.active?'Отключить':'Включить',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('app_users').update({active:!u.active}).eq('email',u.email);if(error){ev.target.disabled=false;msg('uMsg',errText(error),'bad')}else{u.active=!u.active;renderAccess()}}});
     return h('tr',{class:u.active?'':'lv3'},h('td',{},h('b',{text:u.display_name||ROLES[u.role]||''}),h('span',{class:'sm',text:guard?(u.role==='owner'?'владелец — изменить нельзя':'менять вам не разрешено'):isCode?'вход по коду':u.email})),h('td',{},role),h('td',{},brCell),
-      h('td',{},guard?h('span',{class:'muted',text:'скрыт'}):isCode?h('span',{class:'code',text:u.pin||'—'}):h('span',{class:'muted',text:'email'})),h('td',{},u.active?h('span',{class:'pill l1',text:'активен'}):h('span',{class:'pill l3',text:'отключён'})),
+      h('td',{},guard?h('span',{class:'muted',text:'скрыт'}):isCode?h('span',{class:'code',text:u.pin||'—'}):h('span',{class:'muted',text:'email'})),h('td',{},tgCell(u,guard)),h('td',{},u.active?h('span',{class:'pill l1',text:'активен'}):h('span',{class:'pill l3',text:'отключён'})),
       h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},newCode,act,(self||guard)?'':delBtn(async()=>{const{error}=await sb.from('app_users').delete().eq('email',u.email);if(error)msg('uMsg',errText(error),'bad');else{users=users.filter(x=>x.email!==u.email);renderAccess()}}))))})))}
 let permDraft=null;
 function renderPerms(){const card=$('pCard');card.classList.toggle('hide',!isTrueOwner());if(!isTrueOwner())return;
