@@ -114,9 +114,9 @@ details summary{cursor:pointer}
 .calc label{width:190px}.calc input[readonly]{background:var(--surface);color:var(--ink);cursor:default}.calc .res b{font:800 20px Montserrat,var(--font)}
 .combo{position:relative;display:grid;gap:4px;min-width:0}
 .combo>label{display:block}
+details.csec{border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--surface)}details.csec>summary{cursor:pointer;padding:10px 12px;list-style:none;display:flex;gap:6px;align-items:center;flex-wrap:wrap}details.csec>summary::-webkit-details-marker{display:none}details.csec>summary::before{content:'▸';color:var(--ink2);margin-right:4px}details.csec[open]>summary::before{content:'▾'}details.csec>summary:hover{background:var(--accent-soft);border-radius:10px}details.csec .tw{border:0;border-top:1px solid var(--line);border-radius:0 0 10px 10px}
 .shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:10px}.shead h2{margin:0}.shead details{margin:0}
-.stop{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);gap:14px 20px;align-items:start;margin-bottom:10px}.stop-r{background:var(--surface2);border-radius:10px;padding:10px 12px;display:grid;gap:6px}.stop-r h3{margin:2px 0 0;font-size:13px}.stop-r h3+label{margin-top:0}.stop-r .rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 10px}.snote{margin:6px 0 0;font-size:12px}.snote:empty{display:none}#sForm .calcf input{background:var(--surface2);border-color:transparent}#sForm #sCalcFine{font-weight:800;cursor:default}@media(max-width:820px){.stop{grid-template-columns:1fr}}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px;align-items:end}.sg label.cell{background:var(--surface2);border-radius:8px;padding:7px 9px;min-height:34px;font-size:12.5px;line-height:1.2}.snote{margin:6px 0 0;font-size:12px}.snote:empty{display:none}#sForm .calcf input{background:var(--surface2);border-color:transparent}#sForm #sCalcFine{font-weight:800;cursor:default}
 tr.brrow{cursor:pointer}tr.brrow:hover td{background:var(--accent-soft)}tr.brrow td:nth-child(2) b::before{content:'▸ ';color:var(--ink2)}tr.brrow.open td:nth-child(2) b::before{content:'▾ '}tr.brdet>td{background:var(--surface2);padding:10px}tr.brdet .codes{display:flex;flex-wrap:wrap;gap:4px}tr.brdet .codes span{font:600 11.5px var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 table.perm td.c,table.perm th.c{text-align:center;width:120px}table.perm input{width:18px;height:18px;accent-color:var(--accent)}tr.secrow td{background:var(--surface2);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink);padding:8px 10px}table.perm tr.grp td{background:var(--surface2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
@@ -329,37 +329,24 @@ td.barc{position:relative}
     </div>
     <form class="card" id="sForm">
       <div class="shead"><h2>Штраф и пороги за месяц</h2><details class="hint"><summary>Как считается</summary><p class="sub" style="margin:6px 0 0"><b>По курсу:</b> штраф = баллы сотрудника за месяц × курс, но не больше максимального штрафа. Штрафа нет только при 0 баллов. <b>По порогам:</b> баллы за месяц сравниваются с порогами; штраф = сумма порога + доплата за каждый балл сверх его начала. В обоих режимах к удержанию идёт меньшее из штрафа и лимита от зарплаты. «Уровень» в порогах заполнять не обязательно. Уровень меры можно считать за скользящее окно N дней — так систематический нарушитель не «обнуляется» 1-го числа; штраф всегда по баллам календарного месяца.</p></details></div>
-      <div class="stop">
-        <div class="stop-l">
-          <div class="sg">
-            <label>Настройки для<select id="sTarget"></select></label>
-            <label>Как считать штраф<select id="sMode"><option value="rate">По курсу (балл × курс)</option><option value="scale">По порогам</option></select></label>
-            <label id="sRateWrap">Курс: 1 балл =, сум<input id="sRate" type="number" min="0" step="500"></label>
-            <label>Максимальный штраф, сум<input id="sMax" type="number" min="0" step="10000"></label>
-            <label>Лимит от зарплаты<select id="sCap"><option value="30">30% (по закону)</option><option value="50">50% (если в ПВТР)</option><option value="100">без лимита</option></select></label>
-            <label>Уровень меры<select id="sWin"><option value="month">за месяц</option><option value="days">за N дней</option></select></label>
-            <label id="sDaysWrap">N дней<input id="sDays" type="number" min="7" max="730" step="1"></label>
-            <label class="calcf">Баллов (проверка)<input id="sCalc" type="number" min="0" value="100"></label>
-            <label class="calcf">= Штраф, сум<input id="sCalcFine" readonly tabindex="-1"></label>
-          </div>
-          <label class="chk hide" id="sOwnWrap" style="margin-top:8px"><input type="checkbox" id="sOwn"> Свои настройки для этого филиала</label>
-          <p class="sub snote" id="sTargetNote"></p>
-          <p class="sub snote" id="sModeNote"></p>
-        </div>
-        <div class="stop-r">
-          <h3>Повторные нарушения</h3>
-          <label class="chk"><input type="checkbox" id="rOn"> Увеличивать баллы за повтор</label>
-          <div class="rgrid">
-            <label>За, дней<input id="rDays" type="number" min="1" max="365"></label>
-            <label>2-й раз ×<input id="rM2" type="number" min="1" step="0.1"></label>
-            <label>3-й и далее ×<input id="rM3" type="number" min="1" step="0.1"></label>
-          </div>
-          <p class="sub snote">Опоздание 5 б.: при ×1,5 и ×2 второе за 30 дней — 7,5 б., третье — 10 б.</p>
-          <h3>Коды в справочнике</h3>
-          <label class="chk" title="Повтор кода запрещён всегда. После 1.40 можно добавить только 1.41; 1.41М — только когда есть 1.41; новый раздел — следующий по номеру с .01. Существующие пропуски заполнять можно."><input type="checkbox" id="sSeq"> Проверять последовательность</label>
-          <p class="sub snote">Повтор кода запрещён всегда; после 1.40 — только 1.41.</p>
-        </div>
+      <div class="sg">
+        <label>Настройки для<select id="sTarget"></select></label>
+        <label>Как считать штраф<select id="sMode"><option value="rate">По курсу (балл × курс)</option><option value="scale">По порогам</option></select></label>
+        <label id="sRateWrap">Курс: 1 балл =, сум<input id="sRate" type="number" min="0" step="500"></label>
+        <label>Максимальный штраф, сум<input id="sMax" type="number" min="0" step="10000"></label>
+        <label>Лимит от зарплаты<select id="sCap"><option value="30">30% (по закону)</option><option value="50">50% (если в ПВТР)</option><option value="100">без лимита</option></select></label>
+        <label class="calcf">Баллов (проверка)<input id="sCalc" type="number" min="0" value="100"></label>
+        <label class="calcf">= Штраф, сум<input id="sCalcFine" readonly tabindex="-1"></label>
+        <label>Уровень меры<select id="sWin"><option value="month">за месяц</option><option value="days">за N дней</option></select></label>
+        <label id="sDaysWrap">N дней<input id="sDays" type="number" min="7" max="730" step="1"></label>
+        <label class="chk cell" title="Если то же нарушение повторилось за указанное число дней, баллы умножаются. Пример: опоздание 5 б., при ×1,5 и ×2 второе — 7,5 б., третье — 10 б."><input type="checkbox" id="rOn"> Повтор — больше баллов</label>
+        <label>Повтор, если за дней<input id="rDays" type="number" min="1" max="365"></label>
+        <label>2-й раз ×<input id="rM2" type="number" min="1" step="0.1"></label>
+        <label>3-й и далее ×<input id="rM3" type="number" min="1" step="0.1"></label>
+        <label class="chk cell" title="Повтор кода запрещён всегда. После 1.40 можно добавить только 1.41; 1.41М — только когда есть 1.41; новый раздел — следующий по номеру с .01. Существующие пропуски заполнять можно."><input type="checkbox" id="sSeq"> Проверять порядок кодов</label>
       </div>
+      <label class="chk hide" id="sOwnWrap" style="margin-top:8px"><input type="checkbox" id="sOwn"> Свои настройки для этого филиала</label>
+      <p class="sub snote"><span id="sTargetNote"></span> <span id="sModeNote"></span></p>
       <div id="sScale"></div>
       <div class="actions" style="margin-top:8px"><button class="ghost" type="button" id="sAddRow">+ Добавить порог</button></div>
       <div class="actions" style="margin-top:10px"><button class="btn" type="submit" id="sSave">Сохранить</button><details class="hint" style="flex:1;min-width:220px"><summary>Что говорит закон</summary><p class="sub" style="margin:6px 0 0">Трудовой кодекс Узбекистана: взыскания — выговор, штраф (до 30% среднемесячной зарплаты, до 50% если это есть в правилах распорядка) и увольнение. До взыскания — письменная объяснительная; за один проступок — одно взыскание, не позднее месяца со дня обнаружения.</p></details></div>
@@ -759,12 +746,20 @@ function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(cat
   $('cNote').textContent=(ed?'Баллы, вес и отметку «серьёзное» можно менять прямо в таблице. Баллы (штраф) в уже сделанных записях не пересчитываются, а вес в рейтинге применяется сразу ко всем записям. ':'')+'«Вес в рейтинге» — насколько нарушение портит оценку сотрудника и филиала. «Серьёзное» — нарушение, за которое нужна отдельная объяснительная и приказ, независимо от суммы баллов.';
   const q=$('cSearch').value.trim().toLowerCase(),s=sel.value;const list=catalog.filter(v=>(!s||(s==='__sev'?v.severe:v.section===s))&&(!q||normCode(v.code).startsWith(normCode(q))||(v.code+' '+v.name).toLowerCase().includes(q)));
   const upd=async(v,patch,revert)=>{const{error}=await sb.from('violations').update(patch).eq('code',v.code);if(error){revert();$('cNote').textContent=errText(error)}else{Object.assign(v,patch);renderViolList()}};
-  $('cList').replaceChildren(tbl(['Код','Нарушение','Раздел','Баллы','Вес в рейтинге','Серьёзное',''],list.flatMap((v,i)=>{const hd=(s!=='__sev'&&!s&&(i===0||list[i-1].section!==v.section))?h('tr',{class:'secrow'},h('td',{colspan:'7',text:v.section||'Без раздела'})):null;let pts,sev,wt;
+  const rowOf=v=>{let pts,sev,wt;
       if(ed){pts=h('input',{type:'number',min:'0',step:'0.5',value:v.points,style:'width:84px','aria-label':'Баллы'});pts.addEventListener('change',()=>{const p=+pts.value;if(!(p>=0)||p===v.points){pts.value=v.points;return}upd(v,{points:p},()=>pts.value=v.points)});
         wt=h('input',{type:'number',min:'0',step:'0.5',value:v.weight,style:'width:84px','aria-label':'Вес в рейтинге'});wt.addEventListener('change',()=>{const p=+wt.value;if(wt.value===''||!(p>=0)||p===v.weight){wt.value=v.weight;return}upd(v,{weight:p},()=>wt.value=v.weight)});
         sev=h('input',{type:'checkbox','aria-label':'Серьёзное',style:'width:auto'});sev.checked=v.severe;sev.addEventListener('change',()=>upd(v,{severe:sev.checked},()=>sev.checked=v.severe))}
       else{pts=document.createTextNode(num(v.points));wt=document.createTextNode(num(v.weight));sev=v.severe?h('span',{class:'ctl bad',text:'да'}):document.createTextNode('')}
-      return [hd,h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{class:'n'},wt),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))].filter(Boolean)}),[3,4]))}
+      return h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'n'},pts),h('td',{class:'n'},wt),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))};
+  // разделы свёрнуты; при поиске или фильтре раскрываются сами
+  const groups=[];for(const v of list){let g=groups.find(x=>x.sec===(v.section||''));if(!g){g={sec:v.section||'',items:[]};groups.push(g)}g.items.push(v)}
+  if(!groups.length){$('cList').replaceChildren(h('p',{class:'muted',text:'Ничего не найдено.'}));return}
+  const auto=!!(q||s);
+  $('cList').replaceChildren(...groups.map(g=>{const d=h('details',{class:'csec'},h('summary',{},h('b',{text:g.sec||'Без раздела'}),h('span',{class:'muted',text:' · '+g.items.length+' '+plural(g.items.length,'нарушение','нарушения','нарушений')}),g.items.some(v=>v.severe)?h('span',{class:'ctl bad',text:'серьёзных: '+g.items.filter(v=>v.severe).length}):''),
+      tbl(['Код','Нарушение','Баллы','Вес в рейтинге','Серьёзное',''],g.items.map(rowOf),[2,3]));d.open=auto||catOpen.has(g.sec);d.addEventListener('toggle',()=>{if(!auto){d.open?catOpen.add(g.sec):catOpen.delete(g.sec)}});return d}))}
+const catOpen=new Set();
+const plural=(n,a,b,c)=>{const m=n%10,mm=n%100;return m===1&&mm!==11?a:(m>=2&&m<=4&&(mm<10||mm>=20)?b:c)};
 ['cSearch','cSec'].forEach(i=>$(i).addEventListener('input',renderCatalog));
 // проверка последовательности кодов вида 1.41 / 1.41М
 const pad2=n=>String(n).padStart(2,'0');
