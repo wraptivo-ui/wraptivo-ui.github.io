@@ -246,7 +246,7 @@ td.barc{position:relative}
     </div>
     <div class="card hide" id="rbCard">
       <h2 id="rbTitle">Рейтинг филиалов</h2>
-      <p class="sub" style="margin:0 0 12px">Оценка филиала — средняя оценка его работающих сотрудников за период, включая тех, у кого нарушений нет: 0 — отлично, 100 — хуже всего. Нажмите на филиал, чтобы увидеть нарушителей, их коды и сумму штрафа.</p>
+      <p class="sub" style="margin:0 0 12px">Оценка филиала — средняя оценка его работающих сотрудников за период, включая тех, у кого нарушений нет: 100 — отлично, 0 — хуже всего. Рейтинг на штраф не влияет. Нажмите на филиал, чтобы увидеть нарушителей, их коды и сумму штрафа.</p>
       <div id="rbList"></div>
     </div>
   </section>
@@ -351,8 +351,8 @@ td.barc{position:relative}
       <div class="fgrid"><label class="chk"><input type="checkbox" id="sSeq"> Проверять последовательность новых кодов</label></div>
       <p class="sub" style="margin:8px 0 0">Повтор кода запрещён всегда. Последовательность: если последний код раздела 1.40, следующим можно добавить только 1.41; код с буквой (1.41М) — только когда уже есть 1.41; новый раздел — только следующий по номеру, начиная с .01. Пропуски, которые уже есть (например 1.34), можно заполнять. Общая для всех филиалов.</p>
       <h3>Рейтинг сотрудников</h3>
-      <div class="fgrid"><label>Коэффициент: вес × это число = очки оценки<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
-      <p class="sub" style="margin:8px 0 0">Оценка = сумма весов нарушений за период × это число (не больше 100). Вес каждого нарушения задаётся в таблице справочника, колонка «Вес в рейтинге» — так рейтинг не зависит от баллов штрафа. 0 — отлично, 100 — хуже всего. При коэффициенте 1: вес 25 — оценка 25 «средне», вес 100 и больше — 100 «критично». Общая для всех филиалов.</p>
+      <div class="fgrid"><label>Коэффициент: сколько очков отнимать за 1 единицу веса<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
+      <p class="sub" style="margin:8px 0 0">Оценка = 100 − сумма весов нарушений за период × это число (не ниже 0). Вес каждого нарушения задаётся в таблице справочника, колонка «Вес в рейтинге». 100 — отлично, 0 — хуже всего. При коэффициенте 1: вес 25 — оценка 75 «средне», вес 100 и больше — 0 «критично». Рейтинг — только оценка дисциплины: на сумму штрафа он не влияет, штраф считается по баллам. Общая для всех филиалов.</p>
       <h3>Расчёт и лимит</h3>
       <div class="fgrid">
         <label>Уровень меры по баллам<select id="sWin"><option value="month">за календарный месяц</option><option value="days">за последние N дней (скользящее окно)</option></select></label>
@@ -879,8 +879,8 @@ const rangeCache=new Map();
 async function loadRange(from,to){const key=from+'|'+to;if(rangeCache.has(key))return rangeCache.get(key);
   let all=[];for(let off=0;;off+=1000){let q=sb.from('entries').select('emp_id,emp_name,position,branch_id,code,name,total,qty,repeat_no,date').order('date',{ascending:true}).range(off,off+999);if(from)q=q.gte('date',from);if(to)q=q.lte('date',to);const{data,error}=await q;if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break}
   all=all.map(e=>({...e,total:+e.total}));rangeCache.set(key,all);setTimeout(()=>rangeCache.delete(key),60000);return all}
-const GRADES=[[10,'отлично','#17784a','#dcf2e6'],[20,'хорошо','#3f6fd1','#e3ebfb'],[30,'средне','#8f5700','#faeac8'],[45,'плохо','#b45309','#fde3c8'],[1e9,'критично','#b02a22','#fadedb']];
-const gradeOf=sc=>{const g=GRADES.find(x=>sc<=x[0]);return{t:g[1],c:g[2],bg:g[3]}};
+const GRADES=[[90,'отлично','#17784a','#dcf2e6'],[80,'хорошо','#3f6fd1','#e3ebfb'],[70,'средне','#8f5700','#faeac8'],[55,'плохо','#b45309','#fde3c8'],[-1e9,'критично','#b02a22','#fadedb']];
+const gradeOf=sc=>{const g=GRADES.find(x=>sc>=x[0]);return{t:g[1],c:g[2],bg:g[3]}};
 const AVC=['#ffc800','#7aa2f0','#e079b4','#5fd391','#f0b64e','#4cc2cd','#d8a070','#b9b6a6'];
 const avOf=name=>{const p=String(name||'?').trim().split(/\s+/);const ini=((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase();let hsh=0;for(const ch of String(name))hsh=(hsh*31+ch.charCodeAt(0))>>>0;return h('span',{class:'av',style:'background:'+AVC[hsh%AVC.length],text:ini})};
 const scFmt=x=>(Math.round(x*10)/10).toLocaleString('ru-RU');
@@ -890,12 +890,12 @@ async function loadRating(){$('rList').replaceChildren(h('p',{class:'muted',text
 const wOf=x=>{const v=byCode(x.code);return v?(+v.weight)*(+x.qty||1):(+x.total||0)};
 function renderRating(ents,pr){const k=gcfg.rating_k;const q=$('rSearch').value.trim().toLowerCase();
   $('rTitle').textContent='Рейтинг сотрудников '+pr.label+(curBranch?' · '+brName(curBranch):'');
-  $('rHow').textContent='Каждый сотрудник начинает с 0 — это лучший результат. За каждое нарушение прибавляется его вес из справочника (колонка «Вес в рейтинге») × количество × '+num(k)+' (коэффициент в «Справочнике» → «Рейтинг сотрудников»), максимум 100 — хуже всего. Оценки: 0–10 отлично, 10,1–20 хорошо, 20,1–30 средне, 30,1–45 плохо, больше 45 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
+  $('rHow').textContent='Рейтинг — только оценка дисциплины, на сумму штрафа он не влияет (штраф считается по баллам). Каждый сотрудник начинает со 100 — это лучший результат. За каждое нарушение отнимается его вес из справочника (колонка «Вес в рейтинге») × количество × '+num(k)+' (коэффициент в «Справочнике» → «Рейтинг сотрудников»), не ниже 0 — хуже всего. Оценки: 90–100 отлично, 80–89,9 хорошо, 70–79,9 средне, 55–69,9 плохо, меньше 55 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
   const map=new Map();for(const e of visEmps().filter(e=>e.active))map.set(e.id,{e,p:0,n:0,r:0,w:0});
   for(const x of ents){if(!inBranch(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);if(!emp)continue;m={e:emp,p:0,n:0,r:0,w:0};map.set(x.emp_id,m)}m.p+=x.total;m.w+=wOf(x);m.n++;if((x.repeat_no||1)>1)m.r++}
-  let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,m.w*k))})).sort((a,b)=>a.sc-b.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
+  let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,100-m.w*k))})).sort((a,b)=>b.sc-a.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
   const avg=L.length?L.reduce((s,x)=>s+x.sc,0)/L.length:0;const clean=L.filter(x=>!x.n).length;
-  $('rKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Средняя оценка'}),h('b',{},scFmt(avg),h('i',{text:' / 100'})),h('div',{class:'kb'},h('u',{style:'width:'+avg.toFixed(0)+'%'}))),h('div',{class:'kpi'},h('span',{text:'Без нарушений'}),h('b',{},String(clean),h('i',{text:' из '+L.length}))),h('div',{class:'kpi bad'},h('span',{text:'Критично'}),h('b',{text:String(L.filter(x=>x.sc>45).length)})));
+  $('rKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Средняя оценка'}),h('b',{},scFmt(avg),h('i',{text:' / 100'})),h('div',{class:'kb'},h('u',{style:'width:'+avg.toFixed(0)+'%'}))),h('div',{class:'kpi'},h('span',{text:'Без нарушений'}),h('b',{},String(clean),h('i',{text:' из '+L.length}))),h('div',{class:'kpi bad'},h('span',{text:'Критично'}),h('b',{text:String(L.filter(x=>x.sc<55).length)})));
   renderBranchRating(L,ents,pr);
   const ranked=L.map((x,i)=>({...x,rank:i+1}));const shown=ranked.filter(x=>!q||x.e.name.toLowerCase().includes(q));
   if(!shown.length){$('rList').replaceChildren(h('p',{class:'muted',text:'Сотрудников нет.'}));return}
@@ -913,9 +913,9 @@ function renderBranchRating(L,ents,pr){const card=$('rbCard');const list=myBrLis
   $('rbTitle').textContent='Рейтинг филиалов '+pr.label;
   const groups=[...list.map(b=>({id:b.id,name:b.name})),...(!curBranch&&L.some(x=>!x.e.branch_id)?[{id:null,name:'Без филиала'}]:[])];
   const byEmp=new Map();for(const x of ents){if(!inBranch(x))continue;if(!byEmp.has(x.emp_id))byEmp.set(x.emp_id,[]);byEmp.get(x.emp_id).push(x)}
-  const rows=groups.map(g=>{const ppl=L.filter(x=>(x.e.branch_id||null)===g.id);const sc=ppl.length?ppl.reduce((a,x)=>a+x.sc,0)/ppl.length:0;
+  const rows=groups.map(g=>{const ppl=L.filter(x=>(x.e.branch_id||null)===g.id);const sc=ppl.length?ppl.reduce((a,x)=>a+x.sc,0)/ppl.length:100;
     const viol=ppl.filter(x=>x.n).map(x=>{const its=byEmp.get(x.e.id)||[];const codes=new Map();for(const it of its)codes.set(it.code,(codes.get(it.code)||0)+1);return{...x,codes:[...codes].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ru',{numeric:true})),fine:fineForPeriod(x.e,its)}}).sort((a,b)=>b.p-a.p||b.n-a.n);
-    return{...g,sc,ppl:ppl.length,viol,n:viol.reduce((a,x)=>a+x.n,0),p:viol.reduce((a,x)=>a+x.p,0),r:viol.reduce((a,x)=>a+x.r,0),fine:viol.reduce((a,x)=>a+x.fine,0)}}).sort((a,b)=>a.sc-b.sc||a.n-b.n||a.name.localeCompare(b.name,'ru'));
+    return{...g,sc,ppl:ppl.length,viol,n:viol.reduce((a,x)=>a+x.n,0),p:viol.reduce((a,x)=>a+x.p,0),r:viol.reduce((a,x)=>a+x.r,0),fine:viol.reduce((a,x)=>a+x.fine,0)}}).sort((a,b)=>b.sc-a.sc||a.n-b.n||a.name.localeCompare(b.name,'ru'));
   const tb=[];rows.forEach((b,i)=>{const g=gradeOf(b.sc);const key=String(b.id);const open=rbOpen.has(key);
     const tr=h('tr',{class:'brrow'+(open?' open':''),tabindex:'0',role:'button','aria-expanded':String(open),onclick:()=>{open?rbOpen.delete(key):rbOpen.add(key);renderBranchRating(L,ents,pr)},onkeydown:ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.currentTarget.click()}}},
       h('td',{class:'c'},h('span',{class:'rk'+(i<3?' r'+(i+1):''),text:String(i+1)})),h('td',{},h('b',{text:b.name})),
