@@ -891,6 +891,20 @@ function classify(tok) {
   if (isCap && t.replace(/[^A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]/g, '').length >= 2) return { k: 'name', t: cap1(t) };
   return { k: 'low', t };                                                       // прочие слова со строчной
 }
+// разлепляем слитное: «ИвановАлексей» → «Иванов Алексей», «1.Иванов», «•Каримова», «№3Дилноза», «Иванов-кассир», «Иванов.Алексей»
+const L = 'A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ', LU = 'A-ZА-ЯЁЎҚҒҲ', LL = 'a-zа-яёўқғҳ';
+function preSplit(line) {
+  let x = String(line);
+  x = x.replace(new RegExp(`[^${L}0-9\\s.'’ʻʼ\\-:/]`, 'g'), ' ');                 // любые значки → пробел
+  x = x.replace(new RegExp(`([${LL}])([${LU}])`, 'g'), '$1 $2');                  // ИвановАлексей
+  x = x.replace(new RegExp(`(\\d)(?=[${L}])`, 'g'), '$1 ').replace(new RegExp(`([${L}])(?=\\d)`, 'g'), '$1 '); // 3Иванов, Иванов3
+  x = x.replace(new RegExp(`(\\d)\\.(?=[${L}])`, 'g'), '$1 ');                      // 1.Иванов
+  x = x.replace(new RegExp(`([${L}]{2,})\\.(?=[${L}]{2,})`, 'g'), '$1 ');           // Иванов.Алексей (но не инициалы А.В.)
+  x = x.replace(new RegExp(`(^|\\s)[\\-.:/]+(?=[${L}])`, 'g'), '$1 ');             // -Иванов, .Иванов
+  // дефис между именем и должностью: Иванов-кассир → Иванов кассир (двойные фамилии вроде Петрова-Водкина остаются)
+  x = x.replace(new RegExp(`([${L}]+)-([${L}]+)`, 'g'), (m, a, b) => (isPos(a) || isPos(b)) && !(isPos(a) && isPos(b)) ? a + ' ' + b : m);
+  return x;
+}
 function parseStaffText(txt, exclude = []) {
   const excl = new Set(exclude.map(x => String(x).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim()));
   const lines = String(txt || '').replace(/\r/g, '').split('\n');
@@ -906,7 +920,7 @@ function parseStaffText(txt, exclude = []) {
   };
   let pendingNoPos = null, pendingSingle = null; // человек с прошлой строки без должности
   for (const line of lines) {
-    const toks = line.split(/[\s|,;\t]+/).filter(Boolean).map(classify);
+    const toks = preSplit(line).split(/[\s|,;\t]+/).filter(Boolean).map(classify);
     // собираем «прогоны» слов имени; должность — ближайшая после прогона в этой же строке
     const runs = []; let cur = null;
     for (const c of toks) {
