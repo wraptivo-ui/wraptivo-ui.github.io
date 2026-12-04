@@ -114,6 +114,7 @@ details summary{cursor:pointer}
 .calc label{width:190px}.calc input[readonly]{background:var(--surface);color:var(--ink);cursor:default}.calc .res b{font:800 20px Montserrat,var(--font)}
 .combo{position:relative;display:grid;gap:4px;min-width:0}
 .combo>label{display:block}
+tr.off td{color:var(--ink2)}tr.off td:nth-child(3)>span.mono,tr.off td:nth-child(2){text-decoration:line-through}
 details.csec{border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--surface)}details.csec>summary{cursor:pointer;padding:10px 12px;list-style:none;display:flex;gap:6px;align-items:center;flex-wrap:wrap}details.csec>summary::-webkit-details-marker{display:none}details.csec>summary::before{content:'▸';color:var(--ink2);margin-right:4px}details.csec[open]>summary::before{content:'▾'}details.csec>summary:hover{background:var(--accent-soft);border-radius:10px}details.csec .tw{border:0;border-top:1px solid var(--line);border-radius:0 0 10px 10px}
 .shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:10px}.shead h2{margin:0}.shead details{margin:0}
 .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px;align-items:end}.sg label.cell{background:var(--surface2);border-radius:8px;padding:7px 9px;min-height:34px;font-size:12.5px;line-height:1.2}.snote{margin:6px 0 0;font-size:12px}.snote:empty{display:none}#sForm .calcf input{background:var(--surface2);border-color:transparent}#sForm #sCalcFine{font-weight:800;cursor:default}
@@ -153,6 +154,7 @@ td.barc{position:relative}
 <script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
 </head>
 <body>
+<main id="me" class="wrap hide" style="max-width:820px;padding-top:18px"></main>
 <div id="login" class="hide">
   <form id="lgForm" autocomplete="off">
     <div class="lt"><div class="lb"><img class="logo hide" data-logo alt="The MART"><span class="mark" data-mark>M</span></div><h2>The MART · Баллы дисциплины</h2></div>
@@ -221,7 +223,8 @@ td.barc{position:relative}
     </details>
     <div class="card">
       <h2 id="jTitle">Записи за месяц</h2>
-      <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="jSearch" placeholder="ФИО, код или нарушение"></label></div>
+      <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="jSearch" placeholder="ФИО, код или нарушение"></label><label>Показать<select id="jStat"><option value="">Все записи</option><option value="pending">На проверке</option><option value="disputed">Оспоренные</option><option value="annulled">Аннулированные</option></select></label></div>
+      <div id="jAlert"></div>
       <div id="jList"></div>
     </div>
   </section>
@@ -231,7 +234,7 @@ td.barc{position:relative}
       <h2 id="tTitle">Итоги</h2>
       <div class="kpis" id="tKpi"></div>
       <div id="tTable"></div>
-      <div class="actions"><button class="ghost" type="button" id="tCopy">Скопировать для Excel</button><span class="muted" id="tCopyMsg"></span></div>
+      <div class="actions"><button class="btn" type="button" id="tPay">⬇ Ведомость удержаний (Excel)</button><button class="ghost" type="button" id="tCopy">Скопировать для Excel</button><span class="muted" id="tCopyMsg"></span></div>
       <p class="sub" id="tNote" style="margin:10px 0 0"></p>
     </div>
   </section>
@@ -268,6 +271,11 @@ td.barc{position:relative}
       <div id="vList"></div>
       <div class="actions"><button class="ghost" type="button" id="vCopy">Скопировать для Excel</button><span class="muted" id="vCopyMsg"></span></div>
     </div>
+    <div class="card">
+      <h2>Кто записывает нарушения</h2>
+      <p class="sub" style="margin:0 0 10px">Проверка на объективность за тот же период и филиал: сколько записей делает каждый и на кого чаще всего. Если один человек записывает почти всё на одного сотрудника — стоит разобраться.</p>
+      <div id="vBy"></div>
+    </div>
   </section>
 
   <section id="staff" class="view hide">
@@ -282,7 +290,7 @@ td.barc{position:relative}
         <label>ФИО<input id="eName" required></label>
         <label>Должность<input id="ePos" list="posList" placeholder="Кассир"><datalist id="posList"><option value="Кассир"><option value="Продавец-консультант"><option value="Менеджер"><option value="Кладовщик"><option value="Бариста"></datalist></label>
         <label>Филиал<select id="eBranch"></select></label>
-        <label>Зарплата в месяц, сум<input id="eSal" type="number" min="0" step="10000" placeholder="5000000"></label>
+        <label title="Для лимита штрафа: по закону — не более 30% среднемесячной зарплаты">Средняя зарплата в месяц, сум<input id="eSal" type="number" min="0" step="10000" placeholder="5000000"></label>
         <label>Принят с (необязательно)<input id="eHired" type="date"></label>
       </div>
       <div class="actions"><button class="btn" type="submit">Добавить</button></div>
@@ -376,6 +384,12 @@ td.barc{position:relative}
         <div id="botChat"></div>
         <div id="botCode"></div>
       </div>
+      <div class="sg" style="margin-bottom:8px">
+        <label class="chk cell"><input type="checkbox" id="botConfirm"> Записи из бота — на проверку (подтверждает админ)</label>
+        <label class="chk cell"><input type="checkbox" id="botWeekly"> Отчёт в группу каждый понедельник</label>
+        <label class="chk cell"><input type="checkbox" id="botMonthly"> Итоги месяца в группу 1-го числа</label>
+        <div style="align-self:end"><button class="ghost" type="button" id="botReportNow">Отправить отчёт за неделю сейчас</button></div>
+      </div>
       <details class="hint"><summary>Как подключить (один раз)</summary><ol class="sub" style="margin:6px 0 0;padding-left:18px">
         <li>В Telegram у @BotFather: <b>/newbot</b> → имя → получите токен. Там же <b>/setprivacy</b> → бот → <b>Disable</b>.</li>
         <li>Токен вставьте в Supabase: <a href="https://supabase.com/dashboard/project/ethxczunntvaoalkbuus/functions/secrets" target="_blank" rel="noopener">Edge Functions → Secrets</a>, имя секрета <b>TG_BOT_TOKEN</b>.</li>
@@ -433,9 +447,9 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY);
 let me=null,myRole=null,myBranches=null,myName='';
 const DEF_REPEAT={enabled:true,days:30,mults:[1,1.5,2]};
 let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1,fine_mode:'rate',rate:10000,max_fine:1000000,code_rules:{sequence:true}};
-let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
+let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[],lifts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
-$('month').value=month;$('fDate').value=today();$('fDate').max=today();
+$('month').value=month;$('fDate').value=today();$('fDate').max=today();$('fDate').min=minDate();
 const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит пороги штрафа и настройки (в «Справочнике»)'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»']]],
  ['Журнал и штрафы',[['write_entries','Записывает нарушения'],['del_own','Удаляет свои записи'],['del_any','Удаляет любые записи'],['edit_fines','Меняет сумму штрафа вручную']]],
  ['Данные',[['edit_staff','Добавляет и меняет сотрудников'],['edit_catalog','Меняет справочник нарушений'],['edit_settings','Меняет настройки, пороги и филиалы'],['all_branches','Видит все филиалы (без ограничения)']]],
@@ -492,9 +506,31 @@ async function enter(session){me=session.user;const{data:u}=await sb.from('app_u
   $('login').classList.add('hide');$('hdr').classList.remove('hide');$('app').classList.remove('hide');
   $('whoName').textContent=myName;$('whoRole').textContent=ROLES[myRole]||myRole;applyTabs();
   const want=location.hash.slice(1);showTab('journal');await loadAll();showTab(want)}
+// личная страница сотрудника по ссылке ?p=… (без входа)
+const PTOKEN=new URLSearchParams(location.search).get('p');
+async function renderMe(){const box=$('me');box.classList.remove('hide');box.replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));
+  const{data,error}=await sb.rpc('emp_page',{t:PTOKEN});if(error||!data){box.replaceChildren(h('div',{class:'card'},h('h2',{text:'Ссылка недействительна'}),h('p',{class:'muted',text:'Попросите руководителя прислать новую ссылку.'})));return}
+  const cfg={fine_mode:data.fine_mode||'rate',rate:+data.rate||0,max_fine:+data.max_fine||0,scale:Array.isArray(data.scale)?data.scale:[]};
+  const ms=[...new Set(data.entries.map(e=>e.date.slice(0,7)).concat([today().slice(0,7)]))].sort().reverse();let cur=ms[0];
+  const sel=h('select',{},ms.map(m=>h('option',{value:m,text:monthName(m)})));
+  const body=h('div',{});
+  const draw=()=>{const list=data.entries.filter(e=>e.date.slice(0,7)===cur);const ok=list.filter(e=>e.status==='ok');const pts=ok.reduce((a,e)=>a+(+e.total),0);const t=tierOf(pts,cfg);
+    body.replaceChildren(h('div',{class:'kpis'},h('div',{class:'kpi'},h('span',{text:'Баллов за месяц'}),h('b',{text:num(pts)})),h('div',{class:'kpi'},h('span',{text:'Нарушений'}),h('b',{text:String(ok.length)})),h('div',{class:'kpi bad'},h('span',{text:'Штраф по баллам'}),h('b',{text:money(fineOf(pts,cfg))})),t&&t.label?h('div',{class:'kpi'},h('span',{text:'Уровень'}),h('b',{style:'font-size:18px',text:t.label})):''),
+      list.length?h('div',{},...list.map(e=>{const row=h('div',{class:'card',style:'padding:12px 14px;margin:8px 0'+(e.status==='annulled'?';opacity:.6':'')});
+        const acts=h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px'});
+        if(e.status==='ok'&&!e.ack_at)acts.append(h('button',{class:'btn',type:'button',text:'✓ Ознакомлен',onclick:async ev=>{ev.target.disabled=true;await sb.rpc('emp_ack',{t:PTOKEN,eid:e.id});e.ack_at=new Date().toISOString();draw()}}));
+        if(e.status==='ok'&&!e.disputed)acts.append(h('button',{class:'ghost',type:'button',text:'Не согласен',onclick:()=>{const ta=h('textarea',{placeholder:'Почему вы не согласны? Руководитель увидит это и решит.',style:'width:100%;min-height:70px'});acts.replaceChildren(ta,h('button',{class:'btn',type:'button',text:'Отправить',onclick:async ev=>{if(!ta.value.trim()){ta.focus();return}ev.target.disabled=true;await sb.rpc('emp_dispute',{t:PTOKEN,eid:e.id,note:ta.value.trim()});e.disputed=true;e.dispute_note=ta.value.trim();draw()}}),h('button',{class:'ghost',type:'button',text:'Отмена',onclick:draw}));ta.focus()}}));
+        row.append(h('div',{style:'display:flex;justify-content:space-between;gap:10px'},h('div',{},h('b',{text:dm(e.date)+' · '}),h('span',{class:'mono',text:e.code}),' '+e.name,e.qty>1?' ×'+e.qty:'',e.repeat_no>1?h('span',{class:'ctl warn',text:'повтор '+e.repeat_no+'-й'}):''),h('b',{style:'white-space:nowrap',text:e.status==='annulled'?'—':num(+e.total)+' б.'})),
+          e.comment?h('div',{class:'sm',text:e.comment}):'',
+          e.status==='annulled'?h('div',{class:'sm',text:'Аннулировано'+(e.annul_reason?': '+e.annul_reason:'')}):'',
+          e.disputed&&e.status==='ok'?h('div',{class:'sm',text:'Вы оспорили: «'+(e.dispute_note||'')+'» — ждёт решения руководителя'}):'',
+          e.ack_at?h('div',{class:'sm',text:'✓ Вы ознакомились '+new Date(e.ack_at).toLocaleDateString('ru-RU')}):'',acts);return row})):h('p',{class:'muted',text:'В этом месяце нарушений нет. Так держать!'}))};
+  sel.addEventListener('change',()=>{cur=sel.value;draw()});
+  box.replaceChildren(h('div',{class:'card'},h('div',{style:'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end'},h('div',{},h('h2',{style:'margin:0',text:data.name}),h('span',{class:'muted',text:[data.position,data.branch].filter(Boolean).join(' · ')})),h('label',{},'Месяц',sel)),h('p',{class:'sub',style:'margin:8px 0 0',text:'Ваши нарушения и баллы. Нажмите «Ознакомлен», если согласны, или «Не согласен», чтобы оспорить — руководитель рассмотрит.'})),body);draw()}
 let lastUid;
+if(PTOKEN){lastUid=null;renderMe()}else
 sb.auth.onAuthStateChange((ev,session)=>{const uid=session?.user?.id||null;if(uid===lastUid)return;lastUid=uid;setTimeout(()=>{session?enter(session):showLogin()},0)});
-setTimeout(()=>{if(lastUid===undefined){lastUid=null;showLogin()}},5000);
+if(!PTOKEN)setTimeout(()=>{if(lastUid===undefined){lastUid=null;showLogin()}},5000);
 
 /* ---------- настройки и пороги ---------- */
 const brName=id=>branches.find(b=>b.id===id)?.name||'Без филиала';
@@ -510,12 +546,12 @@ const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolea
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
 async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
   perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
-  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:1,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,max_fine:a.data.max_fine==null?1000000:+a.data.max_fine,code_rules:a.data.code_rules||{sequence:true},tg_chat_id:a.data.tg_chat_id,tg_mode:a.data.tg_mode||'linked'};
+  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:1,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,max_fine:a.data.max_fine==null?1000000:+a.data.max_fine,code_rules:a.data.code_rules||{sequence:true},tg_chat_id:a.data.tg_chat_id,tg_mode:a.data.tg_mode||'any',bot_confirm:a.data.bot_confirm!==false,reports:a.data.reports||{weekly:true,monthly:true}};
   catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points,weight:v.weight==null?+v.points:+v.weight})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
   const{data,error}=await sb.from('entries').select('*').gte('date',from).lt('date',r.next).order('date',{ascending:false}).order('created_at',{ascending:false}).limit(5000);if(error)throw error;allEntries=(data||[]).map(e=>({...e,total:+e.total,points:+e.points}))}
-async function loadAdjust(){const{data}=await sb.from('fine_adjust').select('*').eq('month',month);adjusts=(data||[]).map(a=>({...a,amount:+a.amount}))}
+async function loadAdjust(){const[{data},{data:l}]=await Promise.all([sb.from('fine_adjust').select('*').eq('month',month),sb.from('sanction_lift').select('*').eq('month',month)]);adjusts=(data||[]).map(a=>({...a,amount:+a.amount}));lifts=l||[]}
 async function loadUsers(){if(!isOwner())return;const{data}=await sb.from('app_users').select('*').order('created_at');users=data||[]}
 async function loadAll(){status('Загрузка…');try{await loadStatic();await Promise.all([loadEntries(),loadUsers(),loadAdjust()]);status('')}catch(e){status('Не удалось загрузить данные: '+(e.message||''))}renderAll()}
 async function refreshEntries(){rangeCache.clear();try{await Promise.all([loadEntries(),loadAdjust()])}catch{}renderJournal();renderTotals();if(!$('rating').classList.contains('hide'))loadRating();if(!$('violators').classList.contains('hide'))loadViolators()}
@@ -527,7 +563,9 @@ setInterval(()=>{if(!document.hidden&&me&&myRole)refreshEntries()},60000);
 /* ---------- видимые данные ---------- */
 const inBranch=x=>curBranch?x.branch_id===curBranch:(!limited()||myBranches.includes(x.branch_id));
 const visEmps=()=>emps.filter(inBranch);
-const monthEntries=()=>{const r=monthRange();return allEntries.filter(e=>e.date>=r.from&&e.date<r.next&&inBranch(e))};
+const OK=e=>(e.status||'ok')==='ok';
+const monthAll=()=>{const r=monthRange();return allEntries.filter(e=>e.date>=r.from&&e.date<r.next&&inBranch(e))};
+const monthEntries=()=>monthAll().filter(OK); // в баллы и штрафы идут только подтверждённые, не аннулированные
 // код: 1.14М = 1.14m = 1,14м = 1-14 М — буквы русские/латинские и регистр не важны
 const LAT2CYR={a:'а',b:'в',c:'с',e:'е',h:'н',k:'к',m:'м',o:'о',p:'р',t:'т',x:'х',y:'у'};
 const normCode=c=>String(c||'').trim().toLowerCase().replace(/ё/g,'е').replace(/[a-z]/g,ch=>LAT2CYR[ch]||ch).replace(/\s*[,\-\/]\s*|\s+(?=\d)/g,'.').replace(/\s+/g,'');
@@ -714,7 +752,8 @@ function renderBranchSelect(){const L=myBrList();const w=$('branchWrap');if(!L.l
 
 /* ---------- журнал ---------- */
 // работал ли сотрудник в эту дату (принят / уволен) и не в будущем ли дата
-function dateCheck(emp,date){if(!date)return 'Укажите дату.';if(date>today())return 'Дата '+dm(date)+' ещё не наступила — нарушение не может быть в будущем.';
+function minDate(){const d=new Date(today()+'T00:00:00');d.setDate(d.getDate()-30);return iso(d)}
+function dateCheck(emp,date){if(!date)return 'Укажите дату.';if(date<minDate())return 'Нарушение от '+dmy(date)+' старше 30 дней — по закону взыскание применяется не позднее месяца со дня обнаружения.';if(date>today())return 'Дата '+dm(date)+' ещё не наступила — нарушение не может быть в будущем.';
   if(emp.hired_on&&date<emp.hired_on)return emp.name+' принят '+dmy(emp.hired_on)+', а дата нарушения '+dmy(date)+' — в эту дату он ещё не работал.';
   if(emp.fired_on&&date>emp.fired_on)return emp.name+' уволен '+dmy(emp.fired_on)+', а дата нарушения '+dmy(date)+' — в эту дату он уже не работал.';
   if(!emp.active&&!emp.fired_on)return emp.name+' отмечен как уволенный — укажите дату увольнения в «Сотрудниках».';return ''}
@@ -750,7 +789,7 @@ for(const k of VK){const inp=$('fViol'+k),isOpen=()=>!$('violPop'+k).classList.c
 const repCfg=emp=>({...DEF_REPEAT,...(cfgFor(emp.branch_id).repeat||{})});
 function addDays(d,n){const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return iso(x)}
 async function repeatInfo(emp,v,date,extra=0){const rc=repCfg(emp);if(!rc.enabled)return{no:1,mult:1};
-  const{count,error}=await sb.from('entries').select('id',{count:'exact',head:true}).eq('emp_id',emp.id).eq('code',v.code).gte('date',addDays(date,-(+rc.days||30)+1)).lte('date',date);
+  const{count,error}=await sb.from('entries').select('id',{count:'exact',head:true}).eq('emp_id',emp.id).eq('code',v.code).neq('status','annulled').gte('date',addDays(date,-(+rc.days||30)+1)).lte('date',date);
   const no=(error?0:(count||0))+extra+1;const m=rc.mults||[1];return{no,mult:+(m[Math.min(no,m.length)-1])||1}}
 const repTxt=(no,mult)=>no>1?'повтор '+no+'-й ×'+num(mult):'';
 let prevSeq=0;
@@ -796,14 +835,31 @@ $('bulkSave').addEventListener('click',async e=>{if(!bulkRows.length)return;e.ta
 
 function delBtn(onSure,label='Удалить'){const b=h('button',{class:'mini',type:'button',text:label});let t;b.addEventListener('click',()=>{if(b.classList.contains('armed')){clearTimeout(t);onSure(b)}else{b.classList.add('armed');b.textContent='Точно?';t=setTimeout(()=>{b.classList.remove('armed');b.textContent=label},3000)}});return b}
 function renderJournal(){$('entryForm').classList.toggle('hide',!canWrite());$('bulkCard').classList.toggle('hide',!canWrite());
-  const ents=monthEntries();const q=$('jSearch').value.trim().toLowerCase();const list=ents.filter(e=>!q||(e.emp_name+' '+e.name+' '+e.code).toLowerCase().includes(q));
-  $('jTitle').textContent='Записи за '+monthName(month)+(curBranch?' · '+brName(curBranch):'')+' — '+ents.length;
-  if(!list.length){$('jList').replaceChildren(h('p',{class:'muted',text:ents.length?'Ничего не найдено.':'За этот месяц записей нет.'}));return}
-  const showBr=!curBranch&&branches.length>1;
-  $('jList').replaceChildren(tbl(['Дата','Сотрудник','Нарушение','Кол-во','Баллы','Комментарий',''],list.map(e=>h('tr',{},h('td',{text:dm(e.date)}),h('td',{},e.emp_name,showBr?h('span',{class:'sm',text:brName(e.branch_id)}):''),
-    h('td',{},h('span',{class:'mono',text:e.code}),' '+e.name,e.repeat_no>1?h('span',{class:'ctl warn',text:repTxt(e.repeat_no,+e.mult)}):'',byCode(e.code)?.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'',e.source==='telegram'?h('span',{class:'ctl own',text:'Telegram'}):''),
-    h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:num(e.total)}),h('td',{text:e.comment||''}),
-    h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},canWrite()?h('button',{class:'mini',type:'button',title:'Записать то же нарушение ещё раз на дату из формы',text:'Ещё раз',onclick:ev=>againEntry(e,ev.target)}):'',(can('del_any')||(can('del_own')&&e.created_by===me.id))?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}):'')))),[3,4]))}
+  const all=monthAll(),ents=all.filter(OK);const q=$('jSearch').value.trim().toLowerCase(),st=$('jStat').value;
+  const pend=all.filter(e=>e.status==='pending'),disp=all.filter(e=>e.status==='ok'&&e.disputed);
+  $('jAlert').replaceChildren(...[pend.length?h('div',{class:'banner',style:'margin-bottom:8px;cursor:pointer',onclick:()=>{$('jStat').value='pending';renderJournal()}},'⏳ Записей из Telegram на проверке: ',h('b',{text:String(pend.length)}),' — они не попадут в баллы, пока их не подтвердят. Показать'):'',disp.length?h('div',{class:'banner',style:'margin-bottom:8px;cursor:pointer',onclick:()=>{$('jStat').value='disputed';renderJournal()}},'⚖️ Сотрудники оспорили записей: ',h('b',{text:String(disp.length)}),'. Показать'):''].filter(Boolean));
+  const list=all.filter(e=>(!q||(e.emp_name+' '+e.name+' '+e.code).toLowerCase().includes(q))&&(!st||(st==='disputed'?(e.disputed&&e.status==='ok'):e.status===st)));
+  $('jTitle').textContent='Записи за '+monthName(month)+(curBranch?' · '+brName(curBranch):'')+' — '+ents.length+(all.length>ents.length?' (+'+(all.length-ents.length)+' не учитываются)':'');
+  if(!list.length){$('jList').replaceChildren(h('p',{class:'muted',text:all.length?'Ничего не найдено.':'За этот месяц записей нет.'}));return}
+  const showBr=!curBranch&&branches.length>1,adm=can('del_any');
+  const setSt=async(e,patch,b)=>{if(b)b.disabled=true;const{error}=await sb.from('entries').update({...patch,resolved_by:byMe()}).eq('id',e.id);if(error){if(b)b.disabled=false;msg('fMsg',errText(error),'bad');return}refreshEntries()};
+  const annulBox=(e,cell)=>{const i=h('input',{placeholder:'Причина: больничный, отгул по согласованию…',style:'min-width:220px'});const ok=h('button',{class:'mini',type:'button',text:'Аннулировать',onclick:ev=>{if(!i.value.trim()){i.focus();i.style.borderColor='var(--bad)';return}setSt(e,{status:'annulled',annul_reason:i.value.trim(),disputed:false},ev.target)}});cell.replaceChildren(h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},i,ok,h('button',{class:'mini',type:'button',text:'Отмена',onclick:()=>renderJournal()})));i.focus()};
+  $('jList').replaceChildren(tbl(['Дата','Сотрудник','Нарушение','Кол-во','Баллы','Комментарий',''],list.map(e=>{const off=e.status!=='ok';const act=h('td',{});
+    const btns=[];
+    if(e.status==='pending'&&adm){btns.push(h('button',{class:'mini',type:'button',text:'✓ Подтвердить',onclick:ev=>setSt(e,{status:'ok'},ev.target)}),h('button',{class:'mini',type:'button',text:'Отклонить',onclick:()=>annulBox(e,act)}))}
+    if(e.status==='ok'&&e.disputed&&adm){btns.push(h('button',{class:'mini',type:'button',text:'Оставить в силе',onclick:ev=>setSt(e,{disputed:false},ev.target)}),h('button',{class:'mini',type:'button',text:'Аннулировать',onclick:()=>annulBox(e,act)}))}
+    if(e.status==='ok'&&!e.disputed&&adm)btns.push(h('button',{class:'mini',type:'button',title:'Уважительная причина — запись останется в истории, но без баллов',text:'Аннулировать',onclick:()=>annulBox(e,act)}));
+    if(e.status==='annulled'&&adm)btns.push(h('button',{class:'mini',type:'button',text:'Вернуть',onclick:ev=>setSt(e,{status:'ok',annul_reason:null},ev.target)}));
+    if(e.status==='ok'&&canWrite())btns.push(h('button',{class:'mini',type:'button',title:'Записать то же нарушение ещё раз на дату из формы',text:'Ещё раз',onclick:ev=>againEntry(e,ev.target)}));
+    if(can('del_any')||(can('del_own')&&e.created_by===me.id))btns.push(delBtn(async b=>{b.disabled=true;const{error}=await sb.from('entries').delete().eq('id',e.id);if(error){b.disabled=false;b.textContent='Нет прав'}else refreshEntries()}));
+    act.replaceChildren(h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},...btns));
+    return h('tr',{class:off?'off':''},h('td',{text:dm(e.date)}),h('td',{},e.emp_name,showBr?h('span',{class:'sm',text:brName(e.branch_id)}):''),
+    h('td',{},h('span',{class:'mono',text:e.code}),' '+e.name,e.repeat_no>1?h('span',{class:'ctl warn',text:repTxt(e.repeat_no,+e.mult)}):'',byCode(e.code)?.severe?h('span',{class:'ctl bad',text:'серьёзное'}):'',e.source==='telegram'?h('span',{class:'ctl own',text:'Telegram'}):'',
+      e.status==='pending'?h('span',{class:'ctl warn',text:'⏳ на проверке'}):'',e.status==='annulled'?h('span',{class:'ctl',text:'аннулировано'+(e.annul_reason?': '+e.annul_reason:'')}):'',
+      e.disputed&&e.status==='ok'?h('span',{class:'ctl bad',title:e.dispute_note||'',text:'⚖️ оспаривает'+(e.dispute_note?': «'+e.dispute_note+'»':'')}):'',e.ack_at?h('span',{class:'ctl own',title:'Сотрудник ознакомился '+new Date(e.ack_at).toLocaleString('ru-RU'),text:'✓ ознакомлен'}):'',
+      e.photo?h('a',{class:'ctl own',href:BOT_URL+'?photo='+encodeURIComponent(e.photo),target:'_blank',rel:'noopener',text:'📷 фото'}):''),
+    h('td',{class:'n',text:String(e.qty)}),h('td',{class:'n',text:off?'—':num(e.total)}),h('td',{text:e.comment||''}),act)}),[3,4]))}
+$('jStat').addEventListener('change',renderJournal);
 async function againEntry(e,btn){const emp=empById(e.emp_id),v=byCode(e.code);if(!emp||!v){msg('fMsg','Сотрудник или нарушение больше не найдены.','bad');return}
   const date=$('fDate').value||today();{const dc=dateCheck(emp,date);if(dc){msg('fMsg',dc,'bad');return}}btn.disabled=true;const rp=await repeatInfo(emp,v,date);const row=entryRow(date,emp,v,e.qty||1,byMe(),e.comment||'',rp);const{error}=await sb.from('entries').insert(row);btn.disabled=false;
   if(error){msg('fMsg',errText(error),'bad');return}msg('fMsg','Записано ещё раз: '+emp.name+' — '+v.code+', '+num(row.total)+' б.'+(rp.no>1?' ('+repTxt(rp.no,rp.mult)+')':''),'ok');refreshEntries()}
@@ -816,7 +872,7 @@ function renderTotals(){const r=monthRange();const ents=monthEntries();const map
   const winEnd=r.end<today()?r.end:(today()<r.from?r.end:today());
   const anyDays=[...map.values()].some(x=>cfgFor(empById(x.id)?.branch_id??x.branch_id).level_window==='days');
   const rows=[...map.values()].map(x=>{const emp=empById(x.id);const bid=emp?emp.branch_id:x.branch_id;const c=cfgFor(bid);
-    let lp=x.p,winLabel='';if(c.level_window==='days'){const s=new Date(winEnd+'T00:00:00');s.setDate(s.getDate()-(+c.level_days||90)+1);const from=iso(s);lp=allEntries.filter(e=>e.emp_id===x.id&&e.date>=from&&e.date<=winEnd).reduce((a,e)=>a+e.total,0);winLabel=c.level_days+' дн.'}
+    let lp=x.p,winLabel='';if(c.level_window==='days'){const s=new Date(winEnd+'T00:00:00');s.setDate(s.getDate()-(+c.level_days||90)+1);const from=iso(s);lp=allEntries.filter(e=>OK(e)&&e.emp_id===x.id&&e.date>=from&&e.date<=winEnd).reduce((a,e)=>a+e.total,0);winLabel=c.level_days+' дн.'}
     const sal=emp?emp.salary:0;const fine=fineOf(x.p,c);const cap=sal&&c.cap_pct<100?sal*c.cap_pct/100:null;const nt=nextTier(x.p,c);const ct=tierOf(x.p,c);
     const adj=adjusts.find(a=>a.emp_id===x.id);const auto=cap==null?fine:Math.min(fine,cap);
     return{...x,name:emp?emp.name:x.name,position:emp?emp.position:x.position,branch_id:bid,c,lp,winLabel,sal,fine,cap,auto,adj,hold:adj?adj.amount:auto,lv:tierOf(lp,c),lvi:tierIdx(lp,c),nt,ct}}).sort((a,b)=>b.fine-a.fine||b.p-a.p);
@@ -825,19 +881,34 @@ function renderTotals(){const r=monthRange();const ents=monthEntries();const map
   $('tKpi').replaceChildren(h('div',{class:'kpi bad'},h('span',{text:'К удержанию всего'}),h('b',{text:money(totF)})),h('div',{class:'kpi'},h('span',{text:'Баллов за месяц'}),h('b',{text:num(totP)})),h('div',{class:'kpi'},h('span',{text:'Нарушений'}),h('b',{text:String(ents.length)})),h('div',{class:'kpi'},h('span',{text:'Серьёзных'}),h('b',{text:String(totSev)})));
   if(!rows.length){$('tTable').replaceChildren(h('p',{class:'muted',text:'За этот месяц нарушений нет.'}));$('tNote').textContent='';return}
   const showBr=!curBranch&&branches.length>1;
-  const head=['Сотрудник',...(showBr?['Филиал']:[]),'Баллы',...(anyDays?['В окне']:[]),'До следующего порога','Штраф по расчёту','Лимит','К удержанию','Мера'];
+  const head=['Сотрудник',...(showBr?['Филиал']:[]),'Баллы',...(anyDays?['В окне']:[]),'До следующего порога','Штраф по расчёту','Лимит','К удержанию','Мера','Взыскание'];
   const nIdx=head.map((t,i)=>/^(Баллы|В окне|Штраф|Лимит|К удержанию)/.test(t)?i:-1).filter(i=>i>=0);
   const prog=x=>{if(!x.nt)return h('span',{class:'muted',text:x.ct?'максимальный порог':'—'});const base=x.ct?x.ct.from:0;const pct=Math.max(0,Math.min(100,(x.p-base)/(x.nt.from-base)*100));return h('div',{class:'prog'},h('span',{text:'ещё '+num(x.nt.from-x.p)+' б. → '+money(fineOf(x.nt.from,x.c))}),h('div',{class:'kb'},h('u',{style:'width:'+pct.toFixed(0)+'%'})))};
   $('tTable').replaceChildren(tbl(head,[...rows.map(x=>h('tr',{class:'lv'+x.lvi},
       h('td',{},h('details',{},h('summary',{},h('b',{text:x.name}),x.sev?h('span',{class:'ctl bad',text:'серьёзных: '+x.sev}):''),h('div',{class:'sm',style:'margin-top:4px'},[...x.items].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>h('div',{text:dm(e.date)+' · '+e.code+' '+e.name+(e.qty>1?' × '+e.qty:'')+(e.repeat_no>1?' ('+repTxt(e.repeat_no,+e.mult)+')':'')+' — '+num(e.total)+' б.'})))),h('span',{class:'sm',text:x.position||''})),
       ...(showBr?[h('td',{text:brName(x.branch_id)})]:[]),h('td',{class:'n',text:num(x.p)}),...(anyDays?[h('td',{class:'n',text:x.winLabel?num(x.lp)+' / '+x.winLabel:'—'})]:[]),h('td',{},prog(x)),
-      h('td',{class:'n',text:money(x.fine)}),h('td',{class:'n',text:x.cap==null?(x.c.cap_pct>=100?'без лимита':'нет зарплаты'):money(x.cap)}),h('td',{class:'n'},holdCell(x)),h('td',{},x.lv?h('span',{class:'pill l'+x.lvi,text:x.lv.label+(x.lv.action?' — '+x.lv.action:'')}):''))),
-    h('tr',{class:'tot'},h('td',{text:'Итого'}),...(showBr?[h('td')]:[]),h('td',{class:'n',text:num(totP)}),...(anyDays?[h('td')]:[]),h('td'),h('td',{class:'n',text:money(rows.reduce((s,x)=>s+x.fine,0))}),h('td'),h('td',{class:'n',text:money(totF)}),h('td'))],nIdx));
+      h('td',{class:'n',text:money(x.fine)}),h('td',{class:'n',text:x.cap==null?(x.c.cap_pct>=100?'без лимита':'нет зарплаты'):money(x.cap)}),h('td',{class:'n'},holdCell(x)),h('td',{},x.lv?h('span',{class:'pill l'+x.lvi,text:x.lv.label+(x.lv.action?' — '+x.lv.action:'')}):''),h('td',{},sanctionCell(x)))),
+    h('tr',{class:'tot'},h('td',{text:'Итого'}),...(showBr?[h('td')]:[]),h('td',{class:'n',text:num(totP)}),...(anyDays?[h('td')]:[]),h('td'),h('td',{class:'n',text:money(rows.reduce((s,x)=>s+x.fine,0))}),h('td'),h('td',{class:'n',text:money(totF)}),h('td'),h('td'))],nIdx));
   const noSal=rows.filter(x=>!x.sal&&x.c.cap_pct<100).length;
-  $('tNote').textContent=(noSal?'У '+noSal+' сотр. не указана зарплата — лимит не проверен. ':'')+'К удержанию — меньшее из штрафа по расчёту и лимита от зарплаты; у кого есть право, может изменить сумму вручную («Изменить сумму»). За каждое серьёзное нарушение нужна объяснительная и отдельный приказ.'}
+  $('tNote').textContent=(noSal?'У '+noSal+' сотр. не указана зарплата — лимит не проверен. ':'')+'К удержанию — меньшее из штрафа по расчёту и лимита от зарплаты; у кого есть право, может изменить сумму вручную («Изменить сумму»). Взыскание действует год (ТК РУз): в это время премии не начисляются; его можно снять досрочно. Аннулированные и неподтверждённые записи в расчёт не входят.'}
+$('tPay').addEventListener('click',downloadPayroll);
 $('tCopy').addEventListener('click',async()=>{const lines=[['Сотрудник','Филиал','Должность','Нарушений','Баллы за месяц','Баллы в окне','Штраф по расчёту','Лимит','К удержанию','Мера','Серьёзных'].join('\t'),...totalsRows.map(x=>[x.name,brName(x.branch_id),x.position||'',x.n,x.p,x.lp,Math.round(x.fine),x.cap==null?'':Math.round(x.cap),Math.round(x.hold),x.lv?x.lv.label:'',x.sev].join('\t'))];
   try{await navigator.clipboard.writeText(lines.join('\n'));$('tCopyMsg').textContent='Скопировано — вставьте в Excel (Ctrl+V).'}catch{$('tCopyMsg').textContent='Браузер не дал скопировать.'}});
 
+// взыскание действует год со дня применения (ст. ТК: не более года), в это время премии не начисляются; можно снять досрочно
+const sanctionEnd=()=>{const r=monthRange();const d=new Date(r.end+'T00:00:00');d.setFullYear(d.getFullYear()+1);return iso(d)};
+function sanctionCell(x){if(!(x.hold>0))return h('span',{class:'muted',text:'—'});const lf=lifts.find(l=>l.emp_id===x.id);
+  if(lf)return h('div',{},h('span',{class:'ctl own',text:'снято '+dmy(lf.lifted_at)}),lf.note?h('span',{class:'sm',text:lf.note}):'',can('edit_fines')?h('div',{style:'margin-top:4px'},h('button',{class:'mini',type:'button',text:'Вернуть',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('sanction_lift').delete().eq('emp_id',x.id).eq('month',month);if(error){ev.target.disabled=false;msg('tCopyMsg',errText(error))}else{await loadAdjust();renderTotals()}}})):'');
+  const box=h('div',{},h('span',{class:'sm',text:'действует до '+dmy(sanctionEnd())}),h('span',{class:'sm',text:'премия недоступна'}));
+  if(can('edit_fines'))box.append(h('div',{style:'margin-top:4px'},h('button',{class:'mini',type:'button',text:'Снять досрочно',onclick:()=>{const n=h('input',{placeholder:'Причина, напр. исправился',style:'width:170px'});box.replaceChildren(n,h('div',{style:'margin-top:4px;display:flex;gap:6px'},h('button',{class:'mini',type:'button',text:'Снять',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('sanction_lift').upsert({emp_id:x.id,month,lifted_at:today(),note:n.value.trim()||null,by_name:byMe()});if(error){ev.target.disabled=false;msg('tCopyMsg',errText(error))}else{await loadAdjust();renderTotals()}}}),h('button',{class:'mini',type:'button',text:'Отмена',onclick:()=>renderTotals()})));n.focus()}})));
+  return box}
+// ведомость удержаний для бухгалтерии: CSV, открывается в Excel
+function downloadPayroll(){const rows=totalsRows.filter(x=>x.hold>0);if(!rows.length){$('tCopyMsg').textContent='Удержаний за месяц нет.';return}
+  const esc=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const lines=[['№','ФИО','Должность','Филиал','Нарушений','Баллов','К удержанию, сум','Основание','Взыскание действует до'].join(';'),
+    ...rows.map((x,i)=>[i+1,x.name,x.position||'',brName(x.branch_id),x.n,String(x.p).replace('.',','),Math.round(x.hold),x.adj?('вручную'+(x.adj.note?': '+x.adj.note:'')):'по баллам за '+monthName(month),lifts.find(l=>l.emp_id===x.id)?'снято '+dmy(lifts.find(l=>l.emp_id===x.id).lifted_at):dmy(sanctionEnd())].map(esc).join(';')),
+    ['','Итого','','','','',Math.round(rows.reduce((s,x)=>s+x.hold,0)),'',''].join(';')];
+  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Ведомость удержаний '+month+(curBranch?' '+brName(curBranch):'')+'.csv';document.body.append(a);a.click();a.remove();$('tCopyMsg').textContent='Ведомость скачана — откройте в Excel.'}
 function holdCell(x){const box=h('div',{});
   const show=()=>{box.replaceChildren(h('b',{text:money(x.hold)}),x.adj?h('span',{class:'ctl own',title:x.adj.note||'',text:'вручную'}):'',x.adj&&x.adj.note?h('span',{class:'sm',text:x.adj.note}):'',x.adj?h('span',{class:'sm',text:'по расчёту: '+money(x.auto)}):'',x.adj&&x.cap!=null&&x.adj.amount>x.cap?h('span',{class:'ctl bad',text:'больше лимита'}):'',
     can('edit_fines')?h('div',{style:'margin-top:4px'},h('button',{class:'mini',type:'button',text:x.adj?'Изменить':'Изменить сумму',onclick:edit})):'')};
@@ -855,8 +926,8 @@ function renderStaff(){renderOcr();const ed=can('edit_staff');$('empForm').class
   const field=(e,k,type)=>{if(!ed)return document.createTextNode(k==='salary'?(e.salary?money(e.salary):'—'):(e[k]||''));const i=h('input',{type,value:e[k]??'','aria-label':k});i.addEventListener('change',()=>{const v=type==='number'?(+i.value||0):i.value.trim().replace(/\s+/g,' ');if(v!==e[k])save(e,k,v,i,e[k])});return i};
   const brSel=e=>{if(!ed)return document.createTextNode(brName(e.branch_id));const s=h('select',{'aria-label':'Филиал'});branchOptions(s,{none:limited()?null:'Без филиала',cur:e.branch_id||'',list:myBrList()});s.addEventListener('change',async()=>{if(await save(e,'branch_id',s.value||null,s,e.branch_id||''))renderStaff()});return s};
   const dateF=(e,k)=>{if(!ed)return document.createTextNode(e[k]?dmy(e[k]):'—');const i=h('input',{type:'date',value:e[k]||'',max:today(),'aria-label':k==='hired_on'?'Принят':'Уволен',style:'width:140px'});i.addEventListener('change',()=>{const v=i.value||null;if(v!==(e[k]||null))save(e,k,v,i,e[k])});return i};
-  $('eList').replaceChildren(tbl(['ФИО','Должность','Филиал','Зарплата, сум','Принят','Уволен','Статус'],[...list].sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru')).map(e=>h('tr',{},h('td',{},field(e,'name','text')),h('td',{},field(e,'position','text')),h('td',{},brSel(e)),h('td',{},field(e,'salary','number')),h('td',{},dateF(e,'hired_on')),h('td',{},e.active?h('span',{class:'muted',text:'—'}):dateF(e,'fired_on')),
-    h('td',{},ed?h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},h('button',{class:'mini',type:'button',text:e.active?'Уволить':'Вернуть',title:e.active?'Отметить уволенным сегодняшним числом (дату можно поправить)':'Вернуть на работу',onclick:async ev=>{ev.target.disabled=true;const patch=e.active?{active:false,fired_on:today()}:{active:true,fired_on:null};const{error}=await sb.from('employees').update(patch).eq('id',e.id);if(!error){Object.assign(e,patch);renderStaff();renderEmpSelect()}else{ev.target.disabled=false;msg('eMsg',errText(error),'bad')}}}),delBtn(async b=>{b.disabled=true;const{count}=await sb.from('entries').select('id',{count:'exact',head:true}).eq('emp_id',e.id);if(count){b.disabled=false;return msg('eMsg','У сотрудника '+e.name+' есть записи нарушений ('+count+'), поэтому удалить его нельзя — история пропадёт. Нажмите «Уволить»: он исчезнет из журнала, а история останется.','bad')}const{error}=await sb.from('employees').delete().eq('id',e.id);if(error){b.disabled=false;return msg('eMsg',errText(error),'bad')}emps=emps.filter(x=>x.id!==e.id);renderStaff();renderEmpSelect();msg('eMsg','Сотрудник '+e.name+' удалён.','ok')},'Удалить')):h('span',{class:'pill',text:e.active?'работает':'уволен'}))))))}
+  $('eList').replaceChildren(tbl(['ФИО','Должность','Филиал','Средняя зарплата, сум','Принят','Уволен','Статус'],[...list].sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru')).map(e=>h('tr',{},h('td',{},field(e,'name','text')),h('td',{},field(e,'position','text')),h('td',{},brSel(e)),h('td',{},field(e,'salary','number')),h('td',{},dateF(e,'hired_on')),h('td',{},e.active?h('span',{class:'muted',text:'—'}):dateF(e,'fired_on')),
+    h('td',{},ed?h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},e.view_token?h('button',{class:'mini',type:'button',title:'Личная страница сотрудника: его нарушения, «Ознакомлен» и «Не согласен». Отправьте ему ссылку.',text:'🔗 Ссылка',onclick:async ev=>{const u=location.origin+location.pathname+'?p='+e.view_token;try{await navigator.clipboard.writeText(u);ev.target.textContent='Скопировано';setTimeout(()=>ev.target.textContent='🔗 Ссылка',2000)}catch{msg('eMsg','Ссылка для '+e.name+': '+u,'ok')}}}):'',h('button',{class:'mini',type:'button',text:e.active?'Уволить':'Вернуть',title:e.active?'Отметить уволенным сегодняшним числом (дату можно поправить)':'Вернуть на работу',onclick:async ev=>{ev.target.disabled=true;const patch=e.active?{active:false,fired_on:today()}:{active:true,fired_on:null};const{error}=await sb.from('employees').update(patch).eq('id',e.id);if(!error){Object.assign(e,patch);renderStaff();renderEmpSelect()}else{ev.target.disabled=false;msg('eMsg',errText(error),'bad')}}}),delBtn(async b=>{b.disabled=true;const{count}=await sb.from('entries').select('id',{count:'exact',head:true}).eq('emp_id',e.id);if(count){b.disabled=false;return msg('eMsg','У сотрудника '+e.name+' есть записи нарушений ('+count+'), поэтому удалить его нельзя — история пропадёт. Нажмите «Уволить»: он исчезнет из журнала, а история останется.','bad')}const{error}=await sb.from('employees').delete().eq('id',e.id);if(error){b.disabled=false;return msg('eMsg',errText(error),'bad')}emps=emps.filter(x=>x.id!==e.id);renderStaff();renderEmpSelect();msg('eMsg','Сотрудник '+e.name+' удалён.','ok')},'Удалить')):h('span',{class:'pill',text:e.active?'работает':'уволен'}))))))}
 $('empForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('eName').value.trim().replace(/\s+/g,' ');if(!name)return;if(emps.some(x=>norm(x.name)===norm(name)&&(x.branch_id||'')===($('eBranch').value||'')))return msg('eMsg','Такой сотрудник уже есть в этом филиале.');
   const branch_id=$('eBranch').value||null;
   const{data,error}=await sb.from('employees').insert({name,position:$('ePos').value.trim(),salary:+$('eSal').value||0,branch_id,hired_on:$('eHired').value||null}).select().single();if(error)return msg('eMsg',errText(error),'bad');
@@ -1164,7 +1235,10 @@ function renderBot(){const c=$('botCard');c.classList.toggle('hide',!can('tab_ac
   $('botCode').replaceChildren(h('button',{class:'ghost',type:'button',text:gcfg.tg_chat_id?'Привязать другую группу':'Получить код привязки',onclick:async ev=>{ev.target.disabled=true;const a=new Uint32Array(1);crypto.getRandomValues(a);const code=String(100000+a[0]%900000);
     const{error}=await sb.from('bot_secrets').update({bind_code:code,updated_at:new Date().toISOString()}).eq('id',1);ev.target.disabled=false;if(error)return msg('botMsg',errText(error),'bad');
     $('botCode').replaceChildren(h('span',{},'Отправьте в группе: ',h('b',{class:'mono',style:'font-size:16px',text:'/bind '+code}),h('span',{class:'muted',text:'  (код одноразовый)'})))}}));
-  $('botSetup').href=BOT_URL+'?setup=1'}
+  $('botSetup').href=BOT_URL+'?setup=1';$('botConfirm').checked=gcfg.bot_confirm!==false;$('botWeekly').checked=gcfg.reports?.weekly!==false;$('botMonthly').checked=gcfg.reports?.monthly!==false;for(const i of ['botConfirm','botWeekly','botMonthly'])$(i).disabled=!isEditor()}
+async function saveBotSettings(){const patch={bot_confirm:$('botConfirm').checked,reports:{weekly:$('botWeekly').checked,monthly:$('botMonthly').checked}};const{error}=await sb.from('settings').update(patch).eq('id',1);if(error){msg('botMsg',errText(error),'bad');renderBot();return}Object.assign(gcfg,patch);msg('botMsg','Сохранено.','ok')}
+['botConfirm','botWeekly','botMonthly'].forEach(i=>$(i).addEventListener('change',saveBotSettings));
+$('botReportNow').addEventListener('click',async ev=>{ev.target.disabled=true;try{const{data}=await sb.from('bot_secrets').select('report_key').eq('id',1).single();const r=await fetch(BOT_URL+'?report=week&force=1&key='+encodeURIComponent(data.report_key));msg('botMsg',await r.text(),r.ok?'ok':'bad')}catch(e){msg('botMsg','Не удалось отправить: '+(e.message||e),'bad')}ev.target.disabled=false});
 const roleAllowed=k=>k!=='owner'&&(isTrueOwner()||(k==='admin'?can('users_admins'):can('users_staff')));
 function renderAccess(){if(!isOwner())return;renderBot();for(const o of $('uRole').options)o.hidden=o.disabled=!roleAllowed(o.value);if(!roleAllowed($('uRole').value)){const f=[...$('uRole').options].find(o=>!o.disabled);if(f)$('uRole').value=f.value}$('uForm').classList.toggle('hide',![...$('uRole').options].some(o=>!o.disabled));renderPerms();getNewBr=brPicker($('uBranches'),null);
   const sorted=[...users].sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:(a.display_name||'').localeCompare(b.display_name||'','ru')));
@@ -1199,7 +1273,7 @@ $('uSelfCode').addEventListener('click',async e=>{const ex=users.find(u=>u.role=
 /* ---------- выборка за период (рейтинг, нарушители) ---------- */
 const rangeCache=new Map();
 async function loadRange(from,to){const key=from+'|'+to;if(rangeCache.has(key))return rangeCache.get(key);
-  let all=[];for(let off=0;;off+=1000){let q=sb.from('entries').select('emp_id,emp_name,position,branch_id,code,name,total,qty,repeat_no,date').order('date',{ascending:true}).range(off,off+999);if(from)q=q.gte('date',from);if(to)q=q.lte('date',to);const{data,error}=await q;if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break}
+  let all=[];for(let off=0;;off+=1000){let q=sb.from('entries').select('emp_id,emp_name,position,branch_id,code,name,total,qty,repeat_no,date,by_name,source').eq('status','ok').order('date',{ascending:true}).range(off,off+999);if(from)q=q.gte('date',from);if(to)q=q.lte('date',to);const{data,error}=await q;if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break}
   all=all.map(e=>({...e,total:+e.total}));rangeCache.set(key,all);setTimeout(()=>rangeCache.delete(key),60000);return all}
 const GRADES=[[90,'отлично','#17784a','#dcf2e6'],[80,'хорошо','#3f6fd1','#e3ebfb'],[70,'средне','#8f5700','#faeac8'],[55,'плохо','#b45309','#fde3c8'],[-1e9,'критично','#b02a22','#fadedb']];
 const gradeOf=sc=>{const g=GRADES.find(x=>sc>=x[0]);return{t:g[1],c:g[2],bg:g[3]}};
@@ -1223,7 +1297,7 @@ function renderRating(ents,pr){const k=gcfg.rating_k;const q=$('rSearch').value.
   if(!shown.length){$('rList').replaceChildren(h('p',{class:'muted',text:'Сотрудников нет.'}));return}
   const mx=Math.max(1,...shown.map(x=>x.n));const showBr=!curBranch&&branches.length>1;
   $('rList').replaceChildren(tbl(['№','Сотрудник','Оценка',...(showBr?['Филиал']:[]),'Нарушений','Вес','Баллов','Повторов'],shown.map(x=>{const g=gradeOf(x.sc);
-    return h('tr',{},h('td',{class:'c'},h('span',{class:'rk'+(x.rank<=3?' r'+x.rank:''),text:String(x.rank)})),h('td',{},h('span',{class:'nm'},avOf(x.e.name),h('span',{},h('b',{text:x.e.name}),h('span',{class:'sm',text:x.e.position||''})))),
+    return h('tr',{},h('td',{class:'c'},h('span',{class:'rk'+(x.rank<=3?' r'+x.rank:''),text:String(x.rank)})),h('td',{},h('span',{class:'nm'},avOf(x.e.name),h('span',{},h('b',{text:x.e.name}),x.n===0?h('span',{class:'ctl own',title:'Ни одного нарушения за период',text:'🏅 без нарушений'}):'',h('span',{class:'sm',text:x.e.position||''})))),
       h('td',{style:'white-space:nowrap'},h('span',{class:'ring',style:'--p:'+x.sc.toFixed(1)+';--c:'+g.c},h('i',{text:scFmt(x.sc)})),h('span',{class:'pill',style:'background:'+g.bg+';color:'+g.c,text:g.t})),
       ...(showBr?[h('td',{text:brName(x.e.branch_id)})]:[]),h('td',{class:'n',style:x.n?'background:linear-gradient(90deg,var(--bad-soft) '+(x.n/mx*100).toFixed(0)+'%,transparent 0)':null,text:x.n?String(x.n):'–'}),h('td',{class:'n',text:x.w?num(x.w):'–'}),h('td',{class:'n',text:x.p?num(x.p):'–'}),h('td',{class:'n',text:x.r?String(x.r):'–'}))}),(showBr?[4,5,6,7]:[3,4,5,6])),h('p',{class:'sub',style:'margin:10px 0 0',text:'Красная полоса — число нарушений относительно других сотрудников в списке.'}))}
 // штраф сотрудника за период: по каждому месяцу отдельно (пороги месячные), с лимитом от зарплаты; за выбранный месяц учитывается ручная сумма
@@ -1238,6 +1312,7 @@ function renderBranchRating(L,ents,pr){const card=$('rbCard');const list=myBrLis
   const rows=groups.map(g=>{const ppl=L.filter(x=>(x.e.branch_id||null)===g.id);const sc=ppl.length?ppl.reduce((a,x)=>a+x.sc,0)/ppl.length:100;
     const viol=ppl.filter(x=>x.n).map(x=>{const its=byEmp.get(x.e.id)||[];const codes=new Map();for(const it of its)codes.set(it.code,(codes.get(it.code)||0)+1);return{...x,codes:[...codes].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ru',{numeric:true})),fine:fineForPeriod(x.e,its)}}).sort((a,b)=>b.p-a.p||b.n-a.n);
     return{...g,sc,ppl:ppl.length,viol,n:viol.reduce((a,x)=>a+x.n,0),p:viol.reduce((a,x)=>a+x.p,0),r:viol.reduce((a,x)=>a+x.r,0),fine:viol.reduce((a,x)=>a+x.fine,0)}}).sort((a,b)=>b.sc-a.sc||a.n-b.n||a.name.localeCompare(b.name,'ru'));
+  const best=rows.length>1&&rows[0].sc>rows[1].sc?rows[0]:null;
   const tb=[];rows.forEach((b,i)=>{const g=gradeOf(b.sc);const key=String(b.id);const open=rbOpen.has(key);
     const tr=h('tr',{class:'brrow'+(open?' open':''),tabindex:'0',role:'button','aria-expanded':String(open),onclick:()=>{open?rbOpen.delete(key):rbOpen.add(key);renderBranchRating(L,ents,pr)},onkeydown:ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.currentTarget.click()}}},
       h('td',{class:'c'},h('span',{class:'rk'+(i<3?' r'+(i+1):''),text:String(i+1)})),h('td',{},h('b',{text:b.name})),
@@ -1250,7 +1325,7 @@ function renderBranchRating(L,ents,pr){const card=$('rbCard');const list=myBrLis
       h('td',{class:'n',text:String(x.n)}),h('td',{class:'n',text:num(x.p)}),h('td',{class:'n',text:x.r?String(x.r):'–'}),
       h('td',{},h('div',{class:'codes'},x.codes.map(([c,k])=>h('span',{title:byCode(c)?.name||'',text:c+(k>1?' ×'+k:'')})))),
       h('td',{class:'n'},x.fine?h('b',{text:money(x.fine)}):'–'))}),[2,3,4,6]):h('p',{class:'muted',text:'Нарушений за период нет.'})))) });
-  $('rbList').replaceChildren(h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['№','Филиал','Оценка','Сотрудников','Нарушителей','Нарушений','Баллов','Повторов','Штраф'].map((t,i)=>h('th',{class:i>=3?'n':(i===0?'c':null),text:t})))),h('tbody',{},tb))),
+  $('rbList').replaceChildren(best?h('div',{class:'banner',style:'margin-bottom:10px'},'🏆 Лучший филиал '+pr.label+': ',h('b',{text:best.name}),' — оценка '+scFmt(best.sc)+(best.n?'':' и ни одного нарушения')):'',h('div',{class:'tw'},h('table',{},h('thead',{},h('tr',{},['№','Филиал','Оценка','Сотрудников','Нарушителей','Нарушений','Баллов','Повторов','Штраф'].map((t,i)=>h('th',{class:i>=3?'n':(i===0?'c':null),text:t})))),h('tbody',{},tb))),
     h('p',{class:'sub',style:'margin:10px 0 0',text:'Штраф считается по каждому месяцу отдельно (пороги месячные) с учётом лимита от зарплаты; за выбранный месяц — с учётом суммы, изменённой вручную.'}))}
 ['rPer'].forEach(i=>$(i).addEventListener('change',loadRating));$('rSearch').addEventListener('input',loadRating);
 
@@ -1258,7 +1333,11 @@ let violRows=[];
 async function loadViolators(){if(!$('vFrom').value){$('vFrom').value=monthRange().from;$('vTo').value=monthRange().end}
   branchOptions($('vBranch'),{all:limited()?'Все мои филиалы':'Все филиалы',cur:$('vBranch').dataset.init?$('vBranch').value:curBranch,list:myBrList()});$('vBranch').dataset.init='1';$('vBranch').closest('label').classList.toggle('hide',myBrList().length<2&&limited());
   $('vList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));try{renderViolators(await loadRange($('vFrom').value,$('vTo').value))}catch(e){$('vList').replaceChildren(h('p',{class:'muted',text:errText(e)}))}}
+function renderWriters(ents){const m=new Map();for(const e of ents){const k=(e.by_name||'—')+(e.source==='telegram'?' (Telegram)':'');const x=m.get(k)||{k,n:0,p:0,emp:new Map()};x.n++;x.p+=+e.total;x.emp.set(e.emp_name,(x.emp.get(e.emp_name)||0)+1);m.set(k,x)}
+  const L=[...m.values()].sort((a,b)=>b.n-a.n);if(!L.length){$('vBy').replaceChildren(h('p',{class:'muted',text:'Записей за период нет.'}));return}
+  $('vBy').replaceChildren(tbl(['Кто записал','Записей','Баллов','Сотрудников','Чаще всего на'],L.map(x=>{const top=[...x.emp].sort((a,b)=>b[1]-a[1])[0];const share=top[1]/x.n;return h('tr',{},h('td',{},h('b',{text:x.k})),h('td',{class:'n',text:String(x.n)}),h('td',{class:'n',text:num(x.p)}),h('td',{class:'n',text:String(x.emp.size)}),h('td',{},top[0]+' — '+top[1],x.n>=5&&share>=0.5?h('span',{class:'ctl warn',text:Math.round(share*100)+'% записей на одного'}):''))}),[1,2,3]))}
 function renderViolators(ents){const bsel=$('vBranch').value;const inB=x=>bsel?x.branch_id===bsel:(!limited()||myBranches.includes(x.branch_id));
+  renderWriters(ents.filter(inB));
   const map=new Map();for(const x of ents){if(!inB(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);m={id:x.emp_id,name:emp?emp.name:x.emp_name,position:emp?emp.position:x.position,branch_id:emp?emp.branch_id:x.branch_id,p:0,n:0,r:0,s:0,last:'',codes:new Map(),items:[]};map.set(x.emp_id,m)}
     m.p+=x.total;m.n++;if((x.repeat_no||1)>1)m.r++;if(byCode(x.code)?.severe)m.s++;if(x.date>m.last)m.last=x.date;m.codes.set(x.code,(m.codes.get(x.code)||0)+1);m.items.push(x)}
   let L=[...map.values()];if($('vRepOnly').checked)L=L.filter(x=>x.r>0);
