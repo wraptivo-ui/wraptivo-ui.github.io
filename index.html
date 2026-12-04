@@ -307,10 +307,15 @@ td.barc{position:relative}
       <div id="cList"></div>
     </div>
     <form class="card" id="sForm">
-      <h2>Пороги штрафа за месяц</h2>
+      <h2>Штраф и пороги за месяц</h2>
       <details class="hint"><summary>Как считается</summary><p class="sub" style="margin:6px 0 0">Баллы сотрудника за месяц сравниваются с порогами. Штраф = сумма порога + доплата за каждый балл сверх начала порога. Пример: порог «от 100 баллов — 1 000 000 сум» значит, что сотрудник, набравший 100 баллов и больше, получает штраф 1 000 000. Для линейного расчёта оставьте один порог от 0 с доплатой 10 000 за балл. К удержанию идёт меньшее из штрафа и лимита от зарплаты.</p></details>
       <div class="bar" style="margin-bottom:10px"><label>Настройки для<select id="sTarget"></select></label><label class="chk hide" id="sOwnWrap" style="padding-bottom:8px"><input type="checkbox" id="sOwn"> Свои настройки для этого филиала</label></div>
       <p class="sub" id="sTargetNote" style="margin:0 0 10px"></p>
+      <div class="fgrid" style="margin-bottom:10px">
+        <label>Как считать штраф<select id="sMode"><option value="rate">По курсу — каждый балл × курс</option><option value="scale">По порогам</option></select></label>
+        <label id="sRateWrap">Курс: 1 балл =, сум<input id="sRate" type="number" min="0" step="500"></label>
+      </div>
+      <p class="sub" id="sModeNote" style="margin:0 0 10px"></p>
       <div id="sScale"></div>
       <div class="actions"><button class="ghost" type="button" id="sAddRow">+ Добавить порог</button></div>
       <div class="calc"><label>Баллов за месяц<input id="sCalc" type="number" min="0" value="100"></label><div class="res" id="sCalcRes"></div></div>
@@ -324,6 +329,9 @@ td.barc{position:relative}
       </div>
       <p class="sub" style="margin:8px 0 0">Пример: опоздание 5 б. При множителях 1,5 и 2 второе опоздание за 30 дней даст 7,5 б., третье и следующие — по 10 б.</p>
 
+      <h3>Коды в справочнике</h3>
+      <div class="fgrid"><label class="chk"><input type="checkbox" id="sSeq"> Проверять последовательность новых кодов</label></div>
+      <p class="sub" style="margin:8px 0 0">Повтор кода запрещён всегда. Последовательность: если последний код раздела 1.40, следующим можно добавить только 1.41; код с буквой (1.41М) — только когда уже есть 1.41; новый раздел — только следующий по номеру, начиная с .01. Пропуски, которые уже есть (например 1.34), можно заполнять. Общая для всех филиалов.</p>
       <h3>Рейтинг сотрудников</h3>
       <div class="fgrid"><label>За 1 балл нарушений прибавлять к оценке, очков<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
       <p class="sub" style="margin:8px 0 0">Оценка = баллы × это число (не больше 100). 0 — отлично, 100 — хуже всего. При 1: 0 баллов — 0 «отлично», 25 баллов — 25 «средне», 100 баллов и больше — 100 «критично». Общая для всех филиалов.</p>
@@ -401,7 +409,7 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY);
 
 let me=null,myRole=null,myBranches=null,myName='';
 const DEF_REPEAT={enabled:true,days:30,mults:[1,1.5,2]};
-let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1};
+let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPEAT,rating_k:1,fine_mode:'rate',rate:10000,code_rules:{sequence:true}};
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();
@@ -472,14 +480,14 @@ const sortedScale=c=>[...(c.scale||[])].sort((a,b)=>a.from-b.from);
 function tierOf(p,c){let r=null;for(const s of sortedScale(c))if(p>=s.from)r=s;return r}
 function nextTier(p,c){return sortedScale(c).find(s=>s.from>p)||null}
 function tierIdx(p,c){let i=-1;sortedScale(c).forEach((x,k)=>{if(p>=x.from)i=k});return Math.min(3,Math.max(0,i))}
-function fineOf(p,c){const t=tierOf(p,c);return t?(+t.fine||0)+Math.max(0,p-t.from)*(+t.per_point||0):0}
+function fineOf(p,c){if((c.fine_mode||'scale')==='rate')return p>0?Math.round(p*(+c.rate||0)):0;const t=tierOf(p,c);return t?(+t.fine||0)+Math.max(0,p-t.from)*(+t.per_point||0):0}
 const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolean)].map(c=>c.level_window==='days'?(+c.level_days||90):0),0);
 
 /* ---------- данные ---------- */
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
 async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
   perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
-  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k};
+  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:a.data.rating_k==null?1:+a.data.rating_k,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,code_rules:a.data.code_rules||{sequence:true}};
   catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
@@ -663,7 +671,17 @@ function renderCatalog(){const ed=can('edit_catalog');const secs=[...new Set(cat
       else{pts=document.createTextNode(num(v.points));sev=v.severe?h('span',{class:'ctl bad',text:'да'}):document.createTextNode('')}
       return [hd,h('tr',{},h('td',{class:'mono',text:v.code}),h('td',{text:v.name}),h('td',{class:'muted',text:v.section}),h('td',{class:'n'},pts),h('td',{},sev),h('td',{},ed?delBtn(async()=>{const{error}=await sb.from('violations').delete().eq('code',v.code);if(error)$('cNote').textContent=errText(error);else{catalog=catalog.filter(x=>x.code!==v.code);renderViolList();renderCatalog()}}):''))].filter(Boolean)}),[3]))}
 ['cSearch','cSec'].forEach(i=>$(i).addEventListener('input',renderCatalog));
-$('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=normCode($('caCode').value).toUpperCase();if(byCode(code))return msg('caMsg','Такой код уже есть.');
+// проверка последовательности кодов вида 1.41 / 1.41М
+const pad2=n=>String(n).padStart(2,'0');
+function codeSeqError(code){const m=code.match(/^(\d+)\.(\d+)(.*)$/);if(!m)return 'код должен быть вида 1.41 или 1.41М (номер раздела, точка, номер).';
+  const pre=+m[1],num=+m[2],suf=m[3];const parsed=catalog.map(v=>normCode(v.code).toUpperCase().match(/^(\d+)\.(\d+)(.*)$/)).filter(Boolean);
+  if(suf){const base=pre+'.'+m[2];if(!parsed.some(x=>+x[1]===pre&&+x[2]===num&&!x[3]))return 'пропущена последовательность: сначала добавьте основной код '+base+', потом '+code+'.';return ''}
+  const pres=[...new Set(parsed.map(x=>+x[1]))];const maxPre=pres.length?Math.max(...pres):0;
+  if(!pres.includes(pre)){if(pre!==maxPre+1)return 'пропущена последовательность разделов: следующий раздел — '+(maxPre+1)+'.01.';if(num!==1)return 'пропущена последовательность: новый раздел начинается с '+pre+'.01.';return ''}
+  const nums=parsed.filter(x=>+x[1]===pre&&!x[3]).map(x=>+x[2]);const mx=Math.max(0,...nums);
+  if(num>mx+1){const miss=num-mx-1;return 'пропущена последовательность: последний код раздела '+pre+' — '+pre+'.'+pad2(mx)+', следующим должен быть '+pre+'.'+pad2(mx+1)+(miss>1?' (пропущено '+miss+': '+pre+'.'+pad2(mx+1)+'–'+pre+'.'+pad2(num-1)+')':'')+'.'}
+  if(num<1)return 'номер должен начинаться с .01.';return ''}
+$('cAdd').addEventListener('submit',async e=>{e.preventDefault();const code=normCode($('caCode').value).toUpperCase();const dup=byCode(code);if(dup)return msg('caMsg','Ошибка: код '+dup.code+' уже есть в справочнике — «'+dup.name+'». Повторно ввести тот же код нельзя.','bad');const seqErr=gcfg.code_rules?.sequence!==false?codeSeqError(code):'';if(seqErr)return msg('caMsg','Ошибка: '+seqErr,'bad');
   const item={code,name:$('caName').value.trim(),section:$('caSec').value.trim(),points:+$('caPts').value||0,severe:$('caSev').checked,sort:(catalog.reduce((m,v)=>Math.max(m,v.sort||0),0)+1)};
   const{error}=await sb.from('violations').insert(item);if(error)return msg('caMsg',errText(error),'bad');catalog.push(item);catalog=sortCat(catalog);msg('caMsg','Добавлено: '+code,'ok');$('cAdd').reset();renderViolList();renderCatalog()});
 
@@ -672,19 +690,22 @@ let sDraft=null,sDirty=false;
 function renderSettings(){$('sForm').classList.toggle('hide',!can('tab_settings'));const tSel=$('sTarget'),cur=tSel.value;tSel.replaceChildren(h('option',{value:'',text:'Общие (для всех филиалов)'}),...branches.map(b=>h('option',{value:b.id,text:'Филиал: '+b.name})));tSel.value=branches.some(b=>b.id===cur)?cur:'';if(!sDirty)loadDraft();$('brCard').classList.toggle('hide',!isEditor())}
 function loadDraft(){const bid=$('sTarget').value;const b=branches.find(x=>x.id===bid);$('sOwnWrap').classList.toggle('hide',!bid);
   if(bid){$('sOwn').checked=!!b?.settings;$('sTargetNote').textContent=b?.settings?'У филиала свои пороги — общие на него не действуют.':'Филиал работает по общим настройкам. Отметьте галочку, чтобы задать свои.'}else $('sTargetNote').textContent=branches.length?'Действуют для всех филиалов, у которых нет своих настроек.':'';
-  const src=bid&&b?.settings?{...gcfg,...b.settings}:gcfg;sDraft=JSON.parse(JSON.stringify({cap_pct:src.cap_pct,level_window:src.level_window,level_days:src.level_days,repeat:{...DEF_REPEAT,...(src.repeat||{})},scale:sortedScale(src)}));sDirty=false;drawDraft()}
+  const src=bid&&b?.settings?{...gcfg,...b.settings}:gcfg;sDraft=JSON.parse(JSON.stringify({fine_mode:src.fine_mode||'rate',rate:src.rate??10000,cap_pct:src.cap_pct,level_window:src.level_window,level_days:src.level_days,repeat:{...DEF_REPEAT,...(src.repeat||{})},scale:sortedScale(src)}));sDirty=false;drawDraft()}
 function draftEditable(){return isEditor()&&(!$('sTarget').value||$('sOwn').checked)}
-function drawDraft(){const ed=draftEditable();$('sCap').value=String(sDraft.cap_pct);$('sWin').value=sDraft.level_window;$('sDays').value=sDraft.level_days;$('sDaysWrap').classList.toggle('hide',sDraft.level_window!=='days');
+function drawDraft(){const ed=draftEditable();const byRate=sDraft.fine_mode==='rate';$('sMode').value=sDraft.fine_mode;$('sRate').value=sDraft.rate;$('sRateWrap').classList.toggle('hide',!byRate);$('sMode').disabled=$('sRate').disabled=!ed;$('sSeq').checked=gcfg.code_rules?.sequence!==false;$('sSeq').disabled=!isEditor()||!!$('sTarget').value;
+  $('sModeNote').textContent=byRate?'Штраф = баллы за месяц × курс. Нет штрафа только при 0 баллов. Пример: 1 балл — '+money(+sDraft.rate||0)+', 100 баллов — '+money((+sDraft.rate||0)*100)+'. Пороги ниже задают только уровень меры (беседа, выговор…).':'Штраф берётся из порога, в который попали баллы сотрудника за месяц.';$('sCap').value=String(sDraft.cap_pct);$('sWin').value=sDraft.level_window;$('sDays').value=sDraft.level_days;$('sDaysWrap').classList.toggle('hide',sDraft.level_window!=='days');
   ['sCap','sWin','sDays','sAddRow','rOn','rDays','rM2','rM3'].forEach(i=>$(i).disabled=!ed);$('sRk').value=gcfg.rating_k;$('sRk').disabled=!isEditor()||!!$('sTarget').value;$('sOwn').disabled=!isEditor();const rp=sDraft.repeat;$('rOn').checked=!!rp.enabled;$('rDays').value=rp.days;$('rM2').value=rp.mults[1]??1.5;$('rM3').value=rp.mults[2]??rp.mults[1]??2;$('sSave').classList.toggle('hide',!isEditor());
   const inp=(i,k,type,w)=>{const el=h('input',{type,value:sDraft.scale[i][k]??'',disabled:!ed,style:w?'width:'+w:null,'aria-label':k,step:type==='number'?(k==='from'?'0.5':'1000'):null});el.addEventListener('input',()=>{sDirty=true;sDraft.scale[i][k]=type==='number'?(el.value===''?'':+el.value):el.value;calc()});return el};
-  $('sScale').replaceChildren(tbl(['От баллов','Уровень','Мера','Штраф, сум','+ за балл сверх порога',''],sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px')),
+  $('sScale').replaceChildren(tbl(['От баллов','Уровень','Мера',...(byRate?[]:['Штраф, сум','+ за балл сверх порога']),''],sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),...(byRate?[]:[h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px'))]),
     h('td',{},ed?h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{sDirty=true;sDraft.scale.splice(i,1);drawDraft()}}):'')))));
   msg('sMsg',isEditor()?'':'Менять настройки вам не разрешено.');calc()}
-function calc(){const p=+$('sCalc').value||0;const c={scale:sDraft.scale.filter(s=>s.from!==''&&s.label).map(s=>({...s,from:+s.from}))};const t=tierOf(p,c);
-  $('sCalcRes').replaceChildren(t?h('div',{},h('span',{class:'sm',text:'Уровень: '+t.label+(t.action?' — '+t.action:'')}),h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):h('span',{class:'muted',text:'Ни один порог не подходит — штраф 0.'}))}
+function calc(){const p=+$('sCalc').value||0;const c={fine_mode:sDraft.fine_mode,rate:+sDraft.rate||0,scale:sDraft.scale.filter(s=>s.from!==''&&s.label).map(s=>({...s,from:+s.from}))};const t=tierOf(p,c);
+  $('sCalcRes').replaceChildren(t?h('div',{},h('span',{class:'sm',text:'Уровень: '+t.label+(t.action?' — '+t.action:'')}),h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):(sDraft.fine_mode==='rate'?h('div',{},h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):h('span',{class:'muted',text:'Ни один порог не подходит — штраф 0.'})))}
 $('sCalc').addEventListener('input',calc);
+$('sMode').addEventListener('change',()=>{sDirty=true;sDraft.fine_mode=$('sMode').value;drawDraft()});
+$('sRate').addEventListener('input',()=>{sDirty=true;sDraft.rate=Math.max(0,+$('sRate').value||0);drawDraft();$('sRate').focus()});
 $('sTarget').addEventListener('change',()=>{msg('sMsg','');loadDraft()});
-$('sOwn').addEventListener('change',()=>{sDirty=true;if($('sOwn').checked){$('sTargetNote').textContent='Задайте пороги филиала и нажмите «Сохранить».'}else{$('sTargetNote').textContent='После сохранения филиал перейдёт на общие настройки.';const g=gcfg;sDraft=JSON.parse(JSON.stringify({cap_pct:g.cap_pct,level_window:g.level_window,level_days:g.level_days,repeat:{...DEF_REPEAT,...(g.repeat||{})},scale:sortedScale(g)}))}drawDraft()});
+$('sOwn').addEventListener('change',()=>{sDirty=true;if($('sOwn').checked){$('sTargetNote').textContent='Задайте пороги филиала и нажмите «Сохранить».'}else{$('sTargetNote').textContent='После сохранения филиал перейдёт на общие настройки.';const g=gcfg;sDraft=JSON.parse(JSON.stringify({fine_mode:g.fine_mode||'rate',rate:g.rate??10000,cap_pct:g.cap_pct,level_window:g.level_window,level_days:g.level_days,repeat:{...DEF_REPEAT,...(g.repeat||{})},scale:sortedScale(g)}))}drawDraft()});
 $('sWin').addEventListener('change',()=>{sDirty=true;sDraft.level_window=$('sWin').value;drawDraft()});
 $('sDays').addEventListener('input',()=>{sDirty=true;sDraft.level_days=+$('sDays').value||90});
 ['rOn','rDays','rM2','rM3'].forEach(i=>$(i).addEventListener('input',()=>{sDirty=true;sDraft.repeat={enabled:$('rOn').checked,days:+$('rDays').value||30,mults:[1,+$('rM2').value||1,+$('rM3').value||1]}}));
@@ -693,8 +714,8 @@ $('sAddRow').addEventListener('click',()=>{sDirty=true;const last=sDraft.scale[s
 $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(!isEditor())return;const bid=$('sTarget').value;
   const scale=sDraft.scale.filter(s=>s.label&&s.from!=='').map(s=>({from:+s.from,label:String(s.label).trim(),action:String(s.action||'').trim(),fine:+s.fine||0,per_point:+s.per_point||0})).sort((a,b)=>a.from-b.from);
   if(new Set(scale.map(s=>s.from)).size!==scale.length)return msg('sMsg','Два порога начинаются с одного числа баллов — исправьте.','bad');
-  const data={cap_pct:+$('sCap').value,level_window:$('sWin').value,level_days:Math.min(730,Math.max(7,+$('sDays').value||90)),repeat:{enabled:$('rOn').checked,days:Math.min(365,Math.max(1,+$('rDays').value||30)),mults:[1,Math.max(1,+$('rM2').value||1),Math.max(1,+$('rM3').value||1)]},scale};
-  let error;if(!bid)({error}=await sb.from('settings').update({...data,rating_k:Math.min(100,Math.max(0,+$('sRk').value||0))}).eq('id',1));else({error}=await sb.from('branches').update({settings:$('sOwn').checked?data:null}).eq('id',bid));
+  const data={fine_mode:$('sMode').value,rate:Math.max(0,+$('sRate').value||0),cap_pct:+$('sCap').value,level_window:$('sWin').value,level_days:Math.min(730,Math.max(7,+$('sDays').value||90)),repeat:{enabled:$('rOn').checked,days:Math.min(365,Math.max(1,+$('rDays').value||30)),mults:[1,Math.max(1,+$('rM2').value||1),Math.max(1,+$('rM3').value||1)]},scale};
+  let error;if(!bid)({error}=await sb.from('settings').update({...data,rating_k:Math.min(100,Math.max(0,+$('sRk').value||0)),code_rules:{...(gcfg.code_rules||{}),sequence:$('sSeq').checked}}).eq('id',1));else({error}=await sb.from('branches').update({settings:$('sOwn').checked?data:null}).eq('id',bid));
   if(error)return msg('sMsg',errText(error),'bad');await loadStatic();await loadEntries();sDirty=false;renderAll();$('sTarget').value=bid;loadDraft();msg('sMsg','Сохранено.','ok')});
 
 /* ---------- филиалы ---------- */
