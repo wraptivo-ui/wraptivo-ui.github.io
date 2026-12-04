@@ -317,8 +317,8 @@ td.barc{position:relative}
       <p class="sub" style="margin:8px 0 0">Пример: опоздание 5 б. При множителях 1,5 и 2 второе опоздание за 30 дней даст 7,5 б., третье и следующие — по 10 б.</p>
 
       <h3>Рейтинг сотрудников</h3>
-      <div class="fgrid"><label>За 1 балл нарушений снимать из 100, очков<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
-      <p class="sub" style="margin:8px 0 0">Оценка = 100 − баллы × это число (не ниже 0). При 1: 0 баллов — 100 «отлично», 25 баллов — 75 «средне», 100 баллов и больше — 0. Общая для всех филиалов.</p>
+      <div class="fgrid"><label>За 1 балл нарушений прибавлять к оценке, очков<input id="sRk" type="number" min="0" max="100" step="0.1"></label></div>
+      <p class="sub" style="margin:8px 0 0">Оценка = баллы × это число (не больше 100). 0 — отлично, 100 — хуже всего. При 1: 0 баллов — 0 «отлично», 25 баллов — 25 «средне», 100 баллов и больше — 100 «критично». Общая для всех филиалов.</p>
       <h3>Расчёт и лимит</h3>
       <div class="fgrid">
         <label>Уровень меры по баллам<select id="sWin"><option value="month">за календарный месяц</option><option value="days">за последние N дней (скользящее окно)</option></select></label>
@@ -717,8 +717,8 @@ const rangeCache=new Map();
 async function loadRange(from,to){const key=from+'|'+to;if(rangeCache.has(key))return rangeCache.get(key);
   let all=[];for(let off=0;;off+=1000){let q=sb.from('entries').select('emp_id,emp_name,position,branch_id,code,name,total,repeat_no,date').order('date',{ascending:true}).range(off,off+999);if(from)q=q.gte('date',from);if(to)q=q.lte('date',to);const{data,error}=await q;if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break}
   all=all.map(e=>({...e,total:+e.total}));rangeCache.set(key,all);setTimeout(()=>rangeCache.delete(key),60000);return all}
-const GRADES=[[90,'отлично','#17784a','#dcf2e6'],[80,'хорошо','#3f6fd1','#e3ebfb'],[70,'средне','#8f5700','#faeac8'],[55,'плохо','#b45309','#fde3c8'],[-1,'критично','#b02a22','#fadedb']];
-const gradeOf=sc=>{const g=GRADES.find(x=>sc>=x[0]);return{t:g[1],c:g[2],bg:g[3]}};
+const GRADES=[[10,'отлично','#17784a','#dcf2e6'],[20,'хорошо','#3f6fd1','#e3ebfb'],[30,'средне','#8f5700','#faeac8'],[45,'плохо','#b45309','#fde3c8'],[1e9,'критично','#b02a22','#fadedb']];
+const gradeOf=sc=>{const g=GRADES.find(x=>sc<=x[0]);return{t:g[1],c:g[2],bg:g[3]}};
 const AVC=['#ffc800','#7aa2f0','#e079b4','#5fd391','#f0b64e','#4cc2cd','#d8a070','#b9b6a6'];
 const avOf=name=>{const p=String(name||'?').trim().split(/\s+/);const ini=((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase();let hsh=0;for(const ch of String(name))hsh=(hsh*31+ch.charCodeAt(0))>>>0;return h('span',{class:'av',style:'background:'+AVC[hsh%AVC.length],text:ini})};
 const scFmt=x=>(Math.round(x*10)/10).toLocaleString('ru-RU');
@@ -726,12 +726,12 @@ function perRange(){const v=$('rPer').value;const r=monthRange();if(v==='all')re
 async function loadRating(){$('rList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));const pr=perRange();try{renderRating(await loadRange(pr.from,pr.to),pr)}catch(e){$('rList').replaceChildren(h('p',{class:'muted',text:errText(e)}))}}
 function renderRating(ents,pr){const k=gcfg.rating_k;const q=$('rSearch').value.trim().toLowerCase();
   $('rTitle').textContent='Рейтинг сотрудников '+pr.label+(curBranch?' · '+brName(curBranch):'');
-  $('rHow').textContent='Каждый сотрудник начинает со 100. За каждый балл нарушений за период снимается '+num(k)+' (настраивается в «Настройках»). Оценки: 90–100 отлично, 80–89,9 хорошо, 70–79,9 средне, 55–69,9 плохо, меньше 55 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
+  $('rHow').textContent='Каждый сотрудник начинает с 0 — это лучший результат. За каждый балл нарушений за период прибавляется '+num(k)+' (настраивается в «Настройках»), максимум 100 — хуже всего. Оценки: 0–10 отлично, 10,1–20 хорошо, 20,1–30 средне, 30,1–45 плохо, больше 45 критично. В рейтинге все работающие сотрудники, в том числе без нарушений.';
   const map=new Map();for(const e of visEmps().filter(e=>e.active))map.set(e.id,{e,p:0,n:0,r:0});
   for(const x of ents){if(!inBranch(x))continue;let m=map.get(x.emp_id);if(!m){const emp=empById(x.emp_id);if(!emp)continue;m={e:emp,p:0,n:0,r:0};map.set(x.emp_id,m)}m.p+=x.total;m.n++;if((x.repeat_no||1)>1)m.r++}
-  let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,100-m.p*k))})).sort((a,b)=>b.sc-a.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
+  let L=[...map.values()].map(m=>({...m,sc:Math.max(0,Math.min(100,m.p*k))})).sort((a,b)=>a.sc-b.sc||a.n-b.n||a.e.name.localeCompare(b.e.name,'ru'));
   const avg=L.length?L.reduce((s,x)=>s+x.sc,0)/L.length:0;const clean=L.filter(x=>!x.n).length;
-  $('rKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Средняя оценка'}),h('b',{},scFmt(avg),h('i',{text:' / 100'})),h('div',{class:'kb'},h('u',{style:'width:'+avg.toFixed(0)+'%'}))),h('div',{class:'kpi'},h('span',{text:'Без нарушений'}),h('b',{},String(clean),h('i',{text:' из '+L.length}))),h('div',{class:'kpi bad'},h('span',{text:'Критично'}),h('b',{text:String(L.filter(x=>x.sc<55).length)})));
+  $('rKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Средняя оценка'}),h('b',{},scFmt(avg),h('i',{text:' / 100'})),h('div',{class:'kb'},h('u',{style:'width:'+avg.toFixed(0)+'%'}))),h('div',{class:'kpi'},h('span',{text:'Без нарушений'}),h('b',{},String(clean),h('i',{text:' из '+L.length}))),h('div',{class:'kpi bad'},h('span',{text:'Критично'}),h('b',{text:String(L.filter(x=>x.sc>45).length)})));
   const ranked=L.map((x,i)=>({...x,rank:i+1}));const shown=ranked.filter(x=>!q||x.e.name.toLowerCase().includes(q));
   if(!shown.length){$('rList').replaceChildren(h('p',{class:'muted',text:'Сотрудников нет.'}));return}
   const mx=Math.max(1,...shown.map(x=>x.n));const showBr=!curBranch&&branches.length>1;
