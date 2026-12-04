@@ -112,6 +112,17 @@ details summary{cursor:pointer}
 .codeShow{font:800 30px Montserrat,var(--font);letter-spacing:.12em;color:var(--accent-text);margin:6px 0}
 .calc{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;background:var(--surface2);border-radius:10px;padding:12px 14px;margin-top:12px}
 .calc label{width:150px}.calc .res b{font:800 20px Montserrat,var(--font)}
+.combo{position:relative;display:grid;gap:4px;min-width:0}
+.combo>label{display:block}
+.pop{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -8px rgba(0,0,0,.35);max-height:min(75vh,640px);overflow:auto;overscroll-behavior:contain}
+.pop .o{display:grid;grid-template-columns:auto 1fr auto;gap:1px 8px;align-items:baseline;padding:5px 10px;font-size:12.5px;line-height:1.25;cursor:pointer;border-bottom:1px solid var(--line)}
+.pop .o .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pop .o:last-child{border-bottom:0}
+.pop .o:hover,.pop .o.on{background:var(--accent-soft)}
+.pop .o .c{font:600 12.5px var(--mono)}.pop .o .p{color:var(--ink2);font-size:12px;white-space:nowrap}
+.pop .o .s{grid-column:2/4;color:var(--ink2);font-size:11.5px}
+.pop .grp{position:sticky;top:0;background:var(--surface2);color:var(--ink2);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:5px 10px}
+.pop .none{padding:10px;color:var(--ink2);font-size:13px}
 .hide{display:none!important}
 #login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:var(--bg)}
 #login form{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:12px}
@@ -174,7 +185,7 @@ details summary{cursor:pointer}
       <div class="fgrid">
         <label>Дата<input type="date" id="fDate" required></label>
         <label>Сотрудник<select id="fEmp" required></select></label>
-        <label class="wide">Нарушение — начните вводить код или слово<input id="fViol" list="violList" autocomplete="off" required placeholder="О-01 или «опоздание»"><datalist id="violList"></datalist></label>
+        <div class="combo"><label for="fViol">Нарушение — код или слово</label><input id="fViol" autocomplete="off" required placeholder="О-01 или «опоздание»" role="combobox" aria-expanded="false" aria-controls="violPop" aria-autocomplete="list"><div id="violPop" class="pop hide" role="listbox"></div></div>
         <label>Количество<input type="number" id="fQty" min="1" step="1" value="1"></label>
         <label>Кто зафиксировал<input id="fBy"></label>
         <label class="wide">Комментарий<input id="fCom" placeholder="Необязательно"></label>
@@ -285,7 +296,7 @@ details summary{cursor:pointer}
       <p class="sub">Каждому сотруднику — свой код из 8 цифр. Код видит только владелец. Удалили или отключили код — вход по нему сразу перестаёт работать.</p>
       <div class="fgrid">
         <label>Имя<input id="uName" placeholder="Каримова Н." required></label>
-        <label>Доступ<select id="uRole"><option value="admin">Админ — полный доступ, как у владельца</option><option value="inspector">Управляющий — записывает нарушения</option><option value="full">Полный — ещё сотрудники, справочник, настройки</option><option value="viewer">Просмотр — только смотрит</option></select></label>
+        <label>Доступ<select id="uRole"><option value="admin">Админ — полный доступ, как у владельца</option><option value="inspector">Управляющий — записывает нарушения</option><option value="viewer">Просмотр — только смотрит</option></select></label>
         <div class="wide"><span class="sm" style="margin-bottom:4px">Филиалы</span><div class="chips" id="uBranches"></div></div>
       </div>
       <div class="actions"><button class="btn" type="submit">Выдать код</button><button class="ghost" type="button" id="uSelfCode">Код для меня</button></div>
@@ -324,7 +335,7 @@ const dm=d=>d.split('-').reverse().slice(0,2).join('.');
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 const monthName=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
-const ROLES={owner:'Владелец',admin:'Админ',full:'Полный доступ',inspector:'Управляющий',viewer:'Просмотр'};
+const ROLES={owner:'Владелец',admin:'Админ',inspector:'Управляющий',viewer:'Просмотр'};
 const tbl=(head,rows,numIdx=[])=>h('div',{class:'tw'},h('table',{class:'stack'},h('thead',{},h('tr',{},head.map((t,i)=>h('th',{class:numIdx.includes(i)?'n':null,text:t})))),h('tbody',{},rows)));
 
 if(!window.supabase){document.body.textContent='Не удалось загрузить программу. Обновите страницу.';throw new Error('no supabase')}
@@ -338,7 +349,7 @@ let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();$('fBy').value=ls.get('by')||'';
 const isOwner=()=>myRole==='owner'||myRole==='admin';
 const isTrueOwner=()=>myRole==='owner';
-const isEditor=()=>isOwner()||myRole==='full';
+const isEditor=()=>isOwner();
 const canWrite=()=>isEditor()||myRole==='inspector';
 const limited=()=>!isOwner()&&Array.isArray(myBranches)&&myBranches.length>0;
 const myBrList=()=>limited()?branches.filter(b=>myBranches.includes(b.id)):branches;
@@ -434,7 +445,25 @@ function renderEmpSelect(){const s=$('fEmp'),cur=s.value;const list=visEmps().fi
   const opt=e=>h('option',{value:e.id,text:e.name+(e.position?' — '+e.position:'')});
   const groups=!curBranch&&branches.length?[...myBrList().map(b=>[b.name,list.filter(e=>e.branch_id===b.id)]),['Без филиала',list.filter(e=>!e.branch_id)]].filter(g=>g[1].length):null;
   s.replaceChildren(h('option',{value:'',text:list.length?'— выберите —':'Сотрудников пока нет'}),...(groups?groups.map(([n,arr])=>h('optgroup',{label:n},arr.map(opt))):list.map(opt)));s.value=cur}
-function renderViolList(){$('violList').replaceChildren(...catalog.map(v=>h('option',{value:v.code+' · '+v.name+' · '+num(v.points)+' б.'})))}
+const violLabel=v=>v.code+' · '+v.name+' · '+num(v.points)+' б.';
+let popItems=[],popIdx=-1;
+function renderViolList(){if(!$('violPop').classList.contains('hide'))openPop()}
+function openPop(){const inp=$('fViol'),pop=$('violPop');const q=inp.value.trim().toLowerCase();const exact=violFromInput(inp.value);
+  const list=(!q||exact)?catalog:catalog.filter(v=>v.code.toLowerCase().startsWith(q)||(v.code+' '+v.name).toLowerCase().includes(q));
+  popItems=list;popIdx=exact?list.indexOf(exact):(q&&list.length?0:-1);
+  const rows=[];let sec=null;for(const [i,v] of list.entries()){if(!q&&v.section!==sec){sec=v.section;rows.push(h('div',{class:'grp',text:sec||'Без раздела'}))}
+    rows.push(h('div',{class:'o'+(i===popIdx?' on':''),role:'option','data-i':i,onmousedown:ev=>{ev.preventDefault();pickViol(i)}},h('span',{class:'c',text:v.code}),h('span',{class:'n',title:v.name,text:v.name}),h('span',{class:'p',text:num(v.points)+' б.'}),v.severe?h('span',{class:'s',text:'серьёзное'}):''))}
+  pop.replaceChildren(...(rows.length?rows:[h('div',{class:'none',text:'Ничего не найдено'})]));pop.classList.remove('hide');inp.setAttribute('aria-expanded','true');
+  const on=pop.querySelector('.o.on');if(on)on.scrollIntoView({block:'nearest'})}
+function closePop(){$('violPop').classList.add('hide');$('fViol').setAttribute('aria-expanded','false')}
+function pickViol(i){const v=popItems[i];if(!v)return;$('fViol').value=violLabel(v);closePop();updPreview();$('fQty').focus()}
+function movePop(d){if(!popItems.length)return;popIdx=(popIdx+d+popItems.length)%popItems.length;for(const el of $('violPop').querySelectorAll('.o'))el.classList.toggle('on',+el.dataset.i===popIdx);const on=$('violPop').querySelector('.o.on');if(on)on.scrollIntoView({block:'nearest'})}
+$('fViol').addEventListener('focus',openPop);$('fViol').addEventListener('click',openPop);
+$('fViol').addEventListener('input',openPop);
+$('fViol').addEventListener('blur',()=>setTimeout(closePop,120));
+$('fViol').addEventListener('keydown',e=>{const open=!$('violPop').classList.contains('hide');
+  if(e.key==='ArrowDown'){e.preventDefault();open?movePop(1):openPop()}else if(e.key==='ArrowUp'){e.preventDefault();if(open)movePop(-1)}
+  else if(e.key==='Enter'&&open&&popIdx>=0){e.preventDefault();pickViol(popIdx)}else if(e.key==='Escape'&&open){e.preventDefault();closePop()}});
 const repCfg=emp=>({...DEF_REPEAT,...(cfgFor(emp.branch_id).repeat||{})});
 function addDays(d,n){const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return iso(x)}
 async function repeatInfo(emp,v,date,extra=0){const rc=repCfg(emp);if(!rc.enabled)return{no:1,mult:1};
@@ -567,7 +596,7 @@ function drawDraft(){const ed=draftEditable();$('sCap').value=String(sDraft.cap_
   const inp=(i,k,type,w)=>{const el=h('input',{type,value:sDraft.scale[i][k]??'',disabled:!ed,style:w?'width:'+w:null,'aria-label':k,step:type==='number'?(k==='from'?'0.5':'1000'):null});el.addEventListener('input',()=>{sDirty=true;sDraft.scale[i][k]=type==='number'?(el.value===''?'':+el.value):el.value;calc()});return el};
   $('sScale').replaceChildren(tbl(['От баллов','Уровень','Мера','Штраф, сум','+ за балл сверх порога',''],sDraft.scale.map((s,i)=>h('tr',{},h('td',{},inp(i,'from','number','90px')),h('td',{},inp(i,'label','text')),h('td',{},inp(i,'action','text')),h('td',{},inp(i,'fine','number','140px')),h('td',{},inp(i,'per_point','number','120px')),
     h('td',{},ed?h('button',{class:'mini',type:'button',text:'Убрать',onclick:()=>{sDirty=true;sDraft.scale.splice(i,1);drawDraft()}}):'')))));
-  msg('sMsg',isEditor()?'':'Менять настройки может владелец или пользователь с полным доступом.');calc()}
+  msg('sMsg',isEditor()?'':'Менять настройки может владелец или админ.');calc()}
 function calc(){const p=+$('sCalc').value||0;const c={scale:sDraft.scale.filter(s=>s.from!==''&&s.label).map(s=>({...s,from:+s.from}))};const t=tierOf(p,c);
   $('sCalcRes').replaceChildren(t?h('div',{},h('span',{class:'sm',text:'Уровень: '+t.label+(t.action?' — '+t.action:'')}),h('b',{text:'Штраф: '+money(fineOf(p,c))}),sDraft.cap_pct<100?h('span',{class:'sm',text:'не больше '+sDraft.cap_pct+'% зарплаты'}):''):h('span',{class:'muted',text:'Ни один порог не подходит — штраф 0.'}))}
 $('sCalc').addEventListener('input',calc);
