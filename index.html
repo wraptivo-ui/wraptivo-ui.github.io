@@ -299,9 +299,9 @@ td.barc{position:relative}
       </div>
       <details class="hint"><summary>Вставить текст вместо скриншота</summary><textarea id="ocrText" placeholder="Иванов Алексей Петрович — Кассир&#10;Каримова Нилуфар, продавец-консультант" style="margin-top:6px;min-height:80px"></textarea><div class="actions" style="margin-top:6px"><button class="ghost" type="button" id="ocrParse">Разобрать текст</button></div></details>
       <div id="ocrStatus"></div>
-      <img id="ocrImg" alt="Загруженный скриншот" class="hide" style="max-width:100%;max-height:260px;border:1px solid var(--line);border-radius:8px;margin:10px 0">
+      <div id="ocrImgWrap" class="hide" style="position:relative;display:inline-block;margin:10px 0"><img id="ocrImg" alt="Загруженный скриншот" style="max-width:100%;max-height:260px;border:1px solid var(--line);border-radius:8px;display:block"><button type="button" id="ocrImgDel" class="mini" style="position:absolute;top:6px;right:6px;background:var(--surface);font-weight:600">✕ Удалить скриншот</button></div>
       <div id="ocrList"></div>
-      <div class="actions hide" id="ocrActs"><button class="btn" type="button" id="ocrSave">Добавить выбранных</button><button class="ghost" type="button" id="ocrRow">+ Строка вручную</button><button class="ghost" type="button" id="ocrClear">Очистить — убрать скриншот и список</button></div>
+      <div class="actions hide" id="ocrActs"><button class="btn" type="button" id="ocrSave">Добавить выбранных</button><button class="ghost" type="button" id="ocrRow">+ Строка вручную</button><button class="ghost" type="button" id="ocrClear">✕ Удалить скриншот и список</button></div>
       <div id="ocrMsg"></div>
       <div id="ocrUndo"></div>
     </div>
@@ -985,7 +985,7 @@ async function prepImage(file){const url=URL.createObjectURL(file);const img=awa
   let acc=0;for(let v=0;v<256;v++){acc+=hist[v];if(acc>n*0.02){mn=v;break}}acc=0;for(let v=255;v>=0;v--){acc+=hist[v];if(acc>n*0.02){mx=v;break}}
   const span=Math.max(1,mx-mn);for(let i=0;i<n;i++){const v=Math.max(0,Math.min(255,(gray[i]-mn)*255/span));p[i*4]=p[i*4+1]=p[i*4+2]=v;p[i*4+3]=255}
   g.putImageData(d,0,0);return c}
-async function ocrImage(file){const url=URL.createObjectURL(file);$('ocrImg').src=url;$('ocrImg').classList.remove('hide');
+async function ocrImage(file){const url=URL.createObjectURL(file);$('ocrImg').src=url;$('ocrImgWrap').classList.remove('hide');
   try{msg('ocrStatus','Загружаю распознавание… (первый раз может занять до минуты)');await loadTess();
     let pass=1;const w=await Tesseract.createWorker(['rus','eng'],1,{logger:m=>{if(m.status==='recognizing text')msg('ocrStatus','Распознаю текст ('+pass+' из 2)… '+Math.round((m.progress||0)*100)+'%')}});
     const img=await prepImage(file).catch(()=>file);
@@ -998,8 +998,8 @@ async function ocrImage(file){const url=URL.createObjectURL(file);$('ocrImg').sr
   catch(err){msg('ocrStatus',(err&&err.message)||'Не удалось распознать скриншот.','bad')}}
 $('ocrFile').addEventListener('change',async e=>{for(const f of e.target.files)await ocrImage(f);e.target.value=''});
 document.addEventListener('paste',e=>{if($('staff').classList.contains('hide')||!can('edit_staff'))return;const f=[...(e.clipboardData?.items||[])].find(it=>it.type.startsWith('image/'));if(f){e.preventDefault();ocrImage(f.getAsFile())}});
-function ocrClearAll(){ocrRows=[];$('ocrImg').classList.add('hide');$('ocrImg').removeAttribute('src');$('ocrText').value='';$('ocrFile').value='';msg('ocrStatus','');msg('ocrMsg','');renderOcr()}
-$('ocrClear').addEventListener('click',ocrClearAll);
+function ocrClearAll(){ocrRows=[];$('ocrImgWrap').classList.add('hide');$('ocrImg').removeAttribute('src');$('ocrText').value='';$('ocrFile').value='';msg('ocrStatus','');msg('ocrMsg','');renderOcr()}
+$('ocrClear').addEventListener('click',ocrClearAll);$('ocrImgDel').addEventListener('click',ocrClearAll);
 // отмена последнего добавления по скриншоту
 let ocrLast=ls.get('ocr_last')?(()=>{try{return JSON.parse(ls.get('ocr_last'))}catch{return null}})():null;
 function renderOcrUndo(){const box=$('ocrUndo');if(!ocrLast||!can('edit_staff')){box.replaceChildren();return}
@@ -1024,7 +1024,7 @@ $('ocrSave').addEventListener('click',async e=>{const pick=ocrRows.filter(r=>r.o
     const rows=pick.map(r=>({name:r.name,position:r.position||'',salary:0,branch_id:bid||null}));
     const{data:ins,error}=await sb.from('employees').insert(rows).select();if(error)throw error;
     ocrLast={at:Date.now(),ids:(ins||[]).map(x=>x.id),branch:bid||null,newBranch:newBr||null};ls.set('ocr_last',JSON.stringify(ocrLast));
-    await loadStatic();ocrRows=[];$('ocrImg').classList.add('hide');$('ocrText').value='';$('ocrNew').value='';msg('ocrStatus','');
+    await loadStatic();ocrRows=[];$('ocrImgWrap').classList.add('hide');$('ocrText').value='';$('ocrNew').value='';msg('ocrStatus','');
     renderAll();$('ocrBranch').value=bid||'';$('ocrNewWrap').classList.add('hide');msg('ocrMsg','Добавлено сотрудников: '+rows.length+(bid?' в филиал «'+brName(bid)+'»':'')+'. Зарплату можно указать в списке ниже.','ok')}
   catch(err){msg('ocrMsg',errText(err),'bad')}e.target.disabled=false});
 
