@@ -877,7 +877,27 @@ const isPos = t => { const l = t.toLowerCase(); return POS_WORDS.some(w => l.inc
 const fmtPos0 = x => { x = String(x).toLowerCase().trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : '' };
 const cap1 = w => w.split('-').map(p => p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p).join('-');
 const LETTER = /[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]/;
+// похоже ли слово на настоящее имя/фамилию (отсекаем мусор распознавания: «Ря», «Nepean», «Ьлг», «ККК»)
+const LOOK = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т', h: 'н', b: 'в', A: 'А', C: 'С', E: 'Е', O: 'О', P: 'Р', X: 'Х', Y: 'У', K: 'К', M: 'М', T: 'Т', H: 'Н', B: 'В' };
+function fixMixed(w) { if (/[А-Яа-яЁё]/.test(w) && /[A-Za-z]/.test(w)) return w.replace(/[A-Za-z]/g, ch => LOOK[ch] || ch); return w }
+function plausible(w, cyrDoc) {
+  const parts = w.split('-');
+  return parts.every(p => {
+    if (!p) return false;
+    if (/[А-Яа-яЁё]/.test(p) && /[A-Za-z]/.test(p)) return false;            // смесь алфавитов
+    if (cyrDoc && /^[A-Za-z]+$/.test(p)) return false;                        // латиница в русском тексте
+    const l = p.toLowerCase();
+    if (/^[ьъы]/.test(l)) return false;
+    if (/(.)\1\1/.test(l)) return false;                                      // ККК, ааа
+    if (!/[аеёиоуыэюяўaeiouy]/.test(l)) return false;                         // без гласных
+    if (/[бвгджзйклмнпрстфхцчшщқғҳbcdfghjklmnpqrstvwxz]{5,}/.test(l)) return false; // 5+ согласных подряд
+    if (p.length >= 3 && p === p.toUpperCase() && p.length <= 3) return false; // ООО, ИП, ТЦ
+    return true;
+  });
+}
+let CYR_DOC = true;
 function classify(tok) {
+  tok = fixMixed(tok);
   const t0 = tok.replace(/^[«"'(\[{•·*–—\-]+|[»"')\]},:;!?•·*]+$/g, ''); const t = /^[А-ЯЁA-Z]\.([А-ЯЁA-Z]\.?)?$/.test(t0) ? t0 : t0.replace(/\.+$/, '');
   if (!t) return { k: 'sep' };
   if (!LETTER.test(t)) return { k: 'sep' };                                     // числа, время 9:00-18:00, даты, №
@@ -886,6 +906,7 @@ function classify(tok) {
   if (STOP.has(low) || STOP.has(low.replace(/\.$/, ''))) return { k: 'sep' };
   if (/^[А-ЯЁA-Z]\.([А-ЯЁA-Z]\.?)?$/.test(t)) return { k: 'ini', t };          // инициалы А.В.
   if (isPos(t)) return { k: 'pos', t };
+  if (!plausible(fixMixed(t), CYR_DOC) && !/^[А-ЯЁA-Z]\.([А-ЯЁA-Z]\.?)?$/.test(t)) return { k: 'sep' };
   if (PATRO.test(t) && t.length > 3) return { k: 'name', t: /^(угли|ўғли|оглы|огли|кизи|қизи|кызы|qizi|o'g'li|og'li)$/i.test(t) ? t.toLowerCase() : cap1(t), patro: true };
   const first = t.charAt(0);
   const isCap = first === first.toUpperCase() && first !== first.toLowerCase();
@@ -920,7 +941,7 @@ function parseStaffText(txt, exclude = []) {
     const key = norm(name); if (seen.has(key)) { if (pos) { const o = out.find(x => norm(x.name) === key); if (o && !o.position) o.position = pos } return }
     seen.add(key); out.push({ name, position: pos || '' });
   };
-  const letters = String(txt || '').replace(/[^A-Za-zА-Яа-яЁё]/g, ''); const cyrDoc = letters && (letters.replace(/[^А-Яа-яЁё]/g, '').length / letters.length) > 0.6;
+  const letters = String(txt || '').replace(/[^A-Za-zА-Яа-яЁё]/g, ''); const cyrDoc = letters && (letters.replace(/[^А-Яа-яЁё]/g, '').length / letters.length) > 0.6; CYR_DOC = !!cyrDoc;
   let pendingNoPos = null, pendingSingle = null; // человек с прошлой строки без должности
   for (const line of lines) {
     const toks = preSplit(line).split(/[\s|,;\t]+/).filter(Boolean).map(classify);
@@ -998,7 +1019,7 @@ async function prepImage(file){const url=URL.createObjectURL(file);const img=awa
   g.putImageData(d,0,0);return c}
 async function ocrImage(file){const url=URL.createObjectURL(file);$('ocrImg').src=url;$('ocrImgWrap').classList.remove('hide');
   try{msg('ocrStatus','Загружаю распознавание… (первый раз может занять до минуты)');await loadTess();
-    let pass=1;const w=await Tesseract.createWorker(['rus','eng'],1,{logger:m=>{if(m.status==='recognizing text')msg('ocrStatus','Распознаю текст ('+pass+' из 2)… '+Math.round((m.progress||0)*100)+'%')}});
+    let pass=1;const w=await Tesseract.createWorker('rus',1,{logger:m=>{if(m.status==='recognizing text')msg('ocrStatus','Распознаю текст ('+pass+' из 2)… '+Math.round((m.progress||0)*100)+'%')}});
     const img=await prepImage(file).catch(()=>file);
     // два прохода: «блок текста» (таблицы, колонки) и «разреженный текст» (отступы, разбросанные надписи)
     await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const r1=await w.recognize(img);
