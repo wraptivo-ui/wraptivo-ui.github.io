@@ -1500,9 +1500,22 @@ function bkPreview(d,label){const box=$('bkPreview');$('bkRestoreCard').classLis
   box.replaceChildren(h('div',{class:'banner'},'Восстановление из '+label+(d.created_at?' ('+new Date(d.created_at).toLocaleString('ru-RU')+')':'')+': записей '+n('entries')+', сотрудников '+n('employees')+', филиалов '+n('branches')+', нарушений в справочнике '+n('violations')+'. Нажмите кнопку дважды, чтобы подтвердить.'),h('div',{style:'margin-top:8px'},go))}
 $('bkFile').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{bkPreview(JSON.parse(await f.text()),'файла «'+f.name+'»')}catch{$('bkPreview').replaceChildren(h('div',{class:'banner bad',text:'Файл не читается — нужен .json, скачанный на этой вкладке.'}))}});
 // Google Диск: вход через Google в браузере, файлы попадают в папку «Баллы дисциплины — резерв»
-let gdClientId='',gdToken=null,gdTokenExp=0;
-function loadGsi(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=res;sc.onerror=()=>rej(new Error('Не удалось загрузить вход Google.'));document.head.append(sc)})}
-async function gdAuth(){if(gdToken&&Date.now()<gdTokenExp)return gdToken;await loadGsi();return new Promise((res,rej)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:gdClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error)return rej(new Error('Google: '+r.error));gdToken=r.access_token;gdTokenExp=Date.now()+(+r.expires_in-60)*1000;res(gdToken)},error_callback:e=>rej(new Error(e?.type==='popup_closed'?'Окно входа Google закрыто.':'Google: '+(e?.message||e?.type||'ошибка входа')))});tc.requestAccessToken()})}
+let gdClientId='',gdToken=null,gdTokenExp=0,gdTc=null,gdTcFor='',gdWait=null;
+// библиотеку Google и «клиента входа» готовим заранее (при открытии вкладки): окно входа Google браузер открывает,
+// только если оно вызвано прямо по нажатию кнопки, без ожидания загрузки — иначе блокирует его и всё «висит»
+function loadGsi(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=res;sc.onerror=()=>rej(new Error('Не удалось загрузить вход Google — проверьте интернет.'));document.head.append(sc)})}
+function gdDone(err,tok){const w=gdWait;gdWait=null;if(!w)return;clearTimeout(w.t);err?w.rej(err):w.res(tok)}
+async function gdPrepare(){if(!gdClientId)return;await loadGsi();if(gdTc&&gdTcFor===gdClientId)return;
+  gdTc=google.accounts.oauth2.initTokenClient({client_id:gdClientId,scope:'https://www.googleapis.com/auth/drive.file',
+    callback:r=>{if(r.error)return gdDone(new Error(r.error==='access_denied'?'Доступ к Google Диску не разрешён.':'Google: '+(r.error_description||r.error)));gdToken=r.access_token;gdTokenExp=Date.now()+(+r.expires_in-60)*1000;gdDone(null,gdToken)},
+    error_callback:e=>gdDone(new Error(e?.type==='popup_closed'?'Окно входа Google закрыто.':e?.type==='popup_failed_to_open'?'Браузер заблокировал окно входа Google. Разрешите всплывающие окна для этого сайта и нажмите ещё раз.':'Google: '+(e?.message||e?.type||'ошибка входа')))});gdTcFor=gdClientId}
+// вызывать синхронно из обработчика нажатия
+function gdAuthNow(){if(gdToken&&Date.now()<gdTokenExp)return Promise.resolve(gdToken);
+  if(!gdTc)return Promise.reject(new Error('Вход Google ещё загружается — подождите пару секунд и нажмите снова.'));
+  if(gdWait)gdDone(new Error('Повторный вход'));
+  const pr=new Promise((res,rej)=>{gdWait={res,rej,t:setTimeout(()=>gdDone(new Error('Google не ответил за 2 минуты. Если окно входа не появилось — разрешите всплывающие окна для сайта; если появилась ошибка «origin» — проверьте адреса в «Authorized JavaScript origins».')),120000)}});
+  gdTc.requestAccessToken({prompt:''});return pr}
+async function gdAuth(){if(gdToken&&Date.now()<gdTokenExp)return gdToken;throw new Error('Вход в Google истёк — нажмите «Сохранить в Google Диск» ещё раз.')}
 async function gdApi(url,opt={}){const tok=await gdAuth();const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});if(!r.ok)throw new Error('Google Диск ответил '+r.status+': '+(await r.text()).slice(0,200));return r.json()}
 async function gdFolder(){const q=encodeURIComponent("name='Баллы дисциплины — резерв' and mimeType='application/vnd.google-apps.folder' and trashed=false");
   const l=await gdApi('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)');if(l.files?.length)return l.files[0].id;
@@ -1510,15 +1523,16 @@ async function gdFolder(){const q=encodeURIComponent("name='Баллы дисц�
 async function gdUpload(name,blob,folder){const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name,parents:[folder]})],{type:'application/json'}));fd.append('file',blob);
   return gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',{method:'POST',body:fd})}
 $('bkGd').addEventListener('click',ev=>{if(!gdClientId){$('bkGdSetup').open=true;$('bkGdCard').scrollIntoView({behavior:'smooth'});msg('bkMsg','Google Диск ещё не подключён — инструкция ниже.','bad');return}
-  bkBusy(ev.currentTarget,async()=>{await gdAuth();const d=await bkSnapshot();const folder=await gdFolder();const st=bkStamp();
+  const auth=gdAuthNow();// окно Google открывается прямо сейчас, по нажатию
+  bkBusy(ev.currentTarget,async()=>{const btn=$('bkGd');btn.textContent='Вход в Google…';await auth;btn.textContent='Готовлю…';const d=await bkSnapshot();btn.textContent='Загружаю на Диск…';const folder=await gdFolder();const st=bkStamp();
     const x=await gdUpload('Баллы дисциплины '+st+'.xlsx',await bkXlsxBlob(d),folder);await gdUpload('Баллы дисциплины — копия '+st+'.json',bkJsonBlob(d),folder);
     $('bkMsg').replaceChildren(h('div',{class:'banner ok'},'Сохранено в Google Диск, папка «Баллы дисциплины — резерв». ',x.webViewLink?h('a',{href:x.webViewLink,target:'_blank',rel:'noopener',text:'Открыть Excel'}):''))})});
 $('bkGdSave').addEventListener('click',async ev=>{const v=$('bkGdId').value.trim();if(v&&!/\.apps\.googleusercontent\.com$/.test(v)){msg('bkMsg','Client ID должен оканчиваться на .apps.googleusercontent.com','bad');return}
-  ev.target.disabled=true;const{error}=await sb.from('settings').update({gdrive_client_id:v||null}).eq('id',1);ev.target.disabled=false;if(error){msg('bkMsg',errText(error),'bad');return}gdClientId=v;gdToken=null;drawGd();msg('bkMsg',v?'Google Диск подключён. Нажмите «Сохранить в Google Диск».':'Google Диск отключён.','ok')});
+  ev.target.disabled=true;const{error}=await sb.from('settings').update({gdrive_client_id:v||null}).eq('id',1);ev.target.disabled=false;if(error){msg('bkMsg',errText(error),'bad');return}gdClientId=v;gdToken=null;gdTc=null;drawGd();gdPrepare().catch(()=>{});msg('bkMsg',v?'Google Диск подключён. Нажмите «Сохранить в Google Диск».':'Google Диск отключён.','ok')});
 function drawGd(){$('bkGdState').textContent=gdClientId?'Подключён. Кнопка «Сохранить в Google Диск» кладёт Excel и .json в папку «Баллы дисциплины — резерв» того Google-аккаунта, под которым вы войдёте. Сайт видит только свои файлы, остальной Диск — нет.':'Не подключён. Подключить может владелец по инструкции ниже — это один раз и бесплатно.';
   $('bkGdSetup').classList.toggle('hide',!isTrueOwner());$('bkGdId').value=gdClientId}
 async function loadBackup(){if(!can('tab_backup'))return;$('bkRestoreCard').classList.toggle('hide',!isTrueOwner());
-  const{data}=await sb.from('settings').select('gdrive_client_id').eq('id',1).maybeSingle();gdClientId=data?.gdrive_client_id||'';drawGd();loadBackups()}
+  const{data}=await sb.from('settings').select('gdrive_client_id').eq('id',1).maybeSingle();gdClientId=data?.gdrive_client_id||'';drawGd();gdPrepare().catch(e=>msg('bkMsg',errText(e),'bad'));loadBackups()}
 async function loadHistory(){if(!can('tab_history'))return;if(!$('hTo').value)$('hTo').value=today();if(!$('hFrom').value)$('hFrom').value=addDays(today(),-6);
   $('hList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));
   let q=sb.from('audit_log').select('*').gte('at',$('hFrom').value+'T00:00:00').lte('at',$('hTo').value+'T23:59:59').order('at',{ascending:false}).limit(1000);if($('hTbl').value)q=q.eq('tbl',$('hTbl').value);
