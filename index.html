@@ -85,6 +85,9 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 #empForm{grid-template-columns:minmax(160px,2fr) minmax(110px,1.2fr) minmax(120px,1.2fr) minmax(100px,1fr) minmax(130px,1fr) auto}@media(max-width:1500px){#empForm{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tedit{margin-top:10px;padding:10px 12px;border:1px solid var(--accent);border-radius:10px;background:#fffdf3}
 .ocrBox{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}.ocrBox .bar label{min-width:150px}
+.psign{display:none;gap:40px;flex-wrap:wrap;margin-top:28px;font-size:13px}
+tr.brsub td{background:var(--surface2);font-weight:600}tr.brhead td{background:#fff6cc;font-weight:700}
+@media print{header.top,#topFilters,.noprint,#toast{display:none!important}body{background:#fff!important}main{padding:0!important}.card{border:0!important;box-shadow:none!important;padding:0!important}.psign{display:flex}table{font-size:11px}#pKpi{display:none!important}a{color:inherit;text-decoration:none}}
 .tedit .frow{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 #topFilters{padding:8px 16px}#topFilters .bar{gap:8px 20px;align-items:center}#topFilters label{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}#topFilters input,#topFilters select{width:auto;min-width:160px}#topFilters #status{padding:0!important}
 .erow{display:grid;grid-template-columns:150px minmax(200px,1.15fr) repeat(3,minmax(220px,1fr));gap:10px 12px;align-items:end}
@@ -209,6 +212,7 @@ td.barc{position:relative}
     <nav id="tabs" role="tablist" aria-label="Разделы">
       <button role="tab" data-t="journal" aria-selected="true">Журнал</button>
       <button role="tab" data-t="totals" aria-selected="false">Итоги</button>
+      <button role="tab" data-t="payroll" aria-selected="false">Ведомость</button>
       <button role="tab" data-t="rating" aria-selected="false">Рейтинг</button>
       <button role="tab" data-t="violators" aria-selected="false">Нарушители</button>
       <button role="tab" data-t="staff" aria-selected="false">Сотрудники и филиалы</button>
@@ -255,6 +259,17 @@ td.barc{position:relative}
       <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="jSearch" placeholder="ФИО, код или нарушение"></label><label>Показать<select id="jStat"><option value="">Все записи</option><option value="pending">На проверке</option><option value="disputed">Оспоренные</option><option value="annulled">Аннулированные</option></select></label></div>
       <div id="jAlert"></div>
       <div id="jList"></div>
+    </div>
+  </section>
+
+  <section id="payroll" class="view hide">
+    <div class="card">
+      <div class="shead"><h2 id="pTitle">Ведомость удержаний</h2>
+        <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="chk"><input type="checkbox" id="pAll"> Все сотрудники</label><button class="btn" type="button" id="pXlsx">⬇ Скачать Excel</button><button class="ghost" type="button" id="pPrint">🖨 Печать</button></div></div>
+      <div class="kpis" id="pKpi"></div>
+      <div id="pTable"></div>
+      <div class="psign"><span>Составил: ____________________</span><span>Проверил: ____________________</span><span>Утвердил (директор): ____________________</span></div>
+      <p class="sub noprint" id="pNote" style="margin:10px 0 0">Сумма «К удержанию» — из вкладки «Итоги»: штраф по баллам с учётом лимита от зарплаты, или сумма, изменённая вручную. Аннулированные и неподтверждённые записи не учитываются.</p>
     </div>
   </section>
 
@@ -499,7 +514,7 @@ td.barc{position:relative}
 
 <script>
 // версия: исправления +0.0.1, новые возможности +0.1.0, большие переделки +1.0.0
-const APP_VERSION='1.3.4';document.getElementById('appVer').textContent='версия '+APP_VERSION;
+const APP_VERSION='1.4.0';document.getElementById('appVer').textContent='версия '+APP_VERSION;
 
 {
 const SB_URL='https://ethxczunntvaoalkbuus.supabase.co';
@@ -552,9 +567,10 @@ tick();setInterval(tick,15000);
 
 /* ---------- вкладки ---------- */
 const tabs=[...document.querySelectorAll('#tabs button')];
-const SECTIONS=['journal','totals','rating','violators','staff','catalog','access','history','backup'];
-function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can('tab_'+b.dataset.t))}
-function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='backup')loadBackup();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators','backup','staff'].includes(t));try{history.replaceState(null,'','#'+t)}catch{}}
+const SECTIONS=['journal','totals','payroll','rating','violators','staff','catalog','access','history','backup'];
+const tabCap=t=>t==='payroll'?'tab_totals':'tab_'+t;
+function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can(tabCap(b.dataset.t)))}
+function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can(tabCap(t))))t='journal';if(t==='history')loadHistory();if(t==='backup')loadBackup();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators','backup','staff'].includes(t));if(t==='payroll')renderPayroll();try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -953,7 +969,7 @@ function renderTotals(){const r=monthRange();const ents=monthEntries();const map
     const sal=emp?emp.salary:0;const fine=fineOf(x.p,c);const cap=sal&&c.cap_pct<100?sal*c.cap_pct/100:null;const nt=nextTier(x.p,c);const ct=tierOf(x.p,c);
     const adj=adjusts.find(a=>a.emp_id===x.id);const auto=cap==null?fine:Math.min(fine,cap);
     return{...x,name:emp?emp.name:x.name,position:emp?emp.position:x.position,branch_id:bid,c,lp,winLabel,sal,fine,cap,auto,adj,hold:adj?adj.amount:auto,lv:tierOf(lp,c),lvi:tierIdx(lp,c),nt,ct}}).sort((a,b)=>b.fine-a.fine||b.p-a.p);
-  totalsRows=rows;const totP=rows.reduce((s,x)=>s+x.p,0),totF=rows.reduce((s,x)=>s+x.hold,0),totSev=rows.reduce((s,x)=>s+x.sev,0);
+  totalsRows=rows;if(!renderTotals._p&&!$('payroll').classList.contains('hide'))queueMicrotask(renderPayroll);const totP=rows.reduce((s,x)=>s+x.p,0),totF=rows.reduce((s,x)=>s+x.hold,0),totSev=rows.reduce((s,x)=>s+x.sev,0);
   $('tTitle').textContent='Итоги за '+monthName(month)+(curBranch?' · '+brName(curBranch):'');
   $('tKpi').replaceChildren(h('div',{class:'kpi bad'},h('span',{text:'К удержанию всего'}),h('b',{text:money(totF)})),h('div',{class:'kpi'},h('span',{text:'Баллов за месяц'}),h('b',{text:num(totP)})),h('div',{class:'kpi'},h('span',{text:'Нарушений'}),h('b',{text:String(ents.length)})),h('div',{class:'kpi'},h('span',{text:'Серьёзных'}),h('b',{text:String(totSev)})));
   if(!rows.length){$('tTable').replaceChildren(h('p',{class:'muted',text:'За этот месяц нарушений нет.'}));$('tNote').textContent='';return}
@@ -980,12 +996,34 @@ function sanctionCell(x){if(!(x.hold>0))return h('span',{class:'muted',text:'—
   if(can('edit_fines'))box.append(h('div',{style:'margin-top:4px'},h('button',{class:'mini',type:'button',text:'Снять досрочно',onclick:()=>{const n=h('input',{placeholder:'Причина, напр. исправился',style:'width:170px'});box.replaceChildren(n,h('div',{style:'margin-top:4px;display:flex;gap:6px'},h('button',{class:'mini',type:'button',text:'Снять',onclick:async ev=>{ev.target.disabled=true;const{error}=await sb.from('sanction_lift').upsert({emp_id:x.id,month,lifted_at:today(),note:n.value.trim()||null,by_name:byMe()});if(error){ev.target.disabled=false;msg('tCopyMsg',errText(error))}else{await loadAdjust();renderTotals()}}}),h('button',{class:'mini',type:'button',text:'Отмена',onclick:()=>renderTotals()})));n.focus()}})));
   return box}
 // ведомость удержаний для бухгалтерии: CSV, открывается в Excel
-function downloadPayroll(){const rows=totalsRows.filter(x=>x.hold>0);if(!rows.length){$('tCopyMsg').textContent='Удержаний за месяц нет.';return}
-  const esc=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const lines=[['№','ФИО','Должность','Филиал','Нарушений','Баллов','К удержанию, сум','Основание','Взыскание действует до'].join(';'),
-    ...rows.map((x,i)=>[i+1,x.name,x.position||'',brName(x.branch_id),x.n,String(x.p).replace('.',','),Math.round(x.hold),x.adj?('вручную'+(x.adj.note?': '+x.adj.note:'')):'по баллам за '+monthName(month),lifts.find(l=>l.emp_id===x.id)?'снято '+dmy(lifts.find(l=>l.emp_id===x.id).lifted_at):dmy(sanctionEnd())].map(esc).join(';')),
-    ['','Итого','','','','',Math.round(rows.reduce((s,x)=>s+x.hold,0)),'',''].join(';')];
-  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Ведомость удержаний '+month+(curBranch?' '+brName(curBranch):'')+'.csv';document.body.append(a);a.click();a.remove();$('tCopyMsg').textContent='Ведомость скачана — откройте в Excel.'}
+// ---------- ведомость удержаний ----------
+function payrollData(){renderTotals._p=1;try{renderTotals()}finally{renderTotals._p=0}const all=$('pAll').checked;const by=new Map(totalsRows.map(x=>[x.id,x]));
+  let rows=totalsRows.filter(x=>all||x.hold>0).map(x=>({...x}));
+  if(all)for(const e of visEmps())if(!by.has(e.id)&&(e.active||e.fired_on)&&workedIn(e,monthRange().from,monthRange().end))rows.push({id:e.id,name:e.name,position:e.position,branch_id:e.branch_id,sal:e.salary,n:0,p:0,hold:0,adj:null});
+  const bn=id=>brName(id)||'Без филиала';
+  rows.sort((a,b)=>bn(a.branch_id).localeCompare(bn(b.branch_id),'ru')||b.hold-a.hold||a.name.localeCompare(b.name,'ru'));
+  const basis=x=>!x.hold?'':x.adj?'изменено вручную'+(x.adj.note?': '+x.adj.note:''):'по баллам за '+monthName(month);
+  const sanc=x=>{if(!(x.hold>0))return'';const lf=lifts.find(l=>l.emp_id===x.id);return lf?'снято '+dmy(lf.lifted_at):'до '+dmy(sanctionEnd())+', без премии'};
+  return{rows,bn,basis,sanc}}
+const workedIn=(e,from,to)=>(!e.hired_on||e.hired_on<=to)&&(!e.fired_on||e.fired_on>=from);
+function renderPayroll(){if($('payroll').classList.contains('hide'))return;const{rows,bn,basis,sanc}=payrollData();
+  $('pTitle').textContent='Ведомость удержаний за '+monthName(month)+(curBranch?' · '+brName(curBranch):'');
+  const tot=rows.reduce((s,x)=>s+x.hold,0),withHold=rows.filter(x=>x.hold>0);
+  $('pKpi').replaceChildren(h('div',{class:'kpi bad'},h('span',{text:'К удержанию всего'}),h('b',{text:money(tot)})),h('div',{class:'kpi'},h('span',{text:'Сотрудников с удержанием'}),h('b',{text:String(withHold.length)})),h('div',{class:'kpi'},h('span',{text:'Филиалов'}),h('b',{text:String(new Set(withHold.map(x=>x.branch_id||'-')).size)})));
+  if(!rows.length){$('pTable').replaceChildren(h('p',{class:'muted',text:'За '+monthName(month)+' удержаний нет. Поставьте «Все сотрудники», чтобы распечатать список для подписи.'}));return}
+  const multi=new Set(rows.map(x=>x.branch_id||'-')).size>1;const trs=[];let i=0,cur=null,sub=0,subN=0;
+  const flush=()=>{if(multi&&cur!==null)trs.push(h('tr',{class:'brsub'},h('td'),h('td',{text:'Итого по филиалу «'+bn(cur==='-'?null:cur)+'» ('+subN+')'}),h('td'),h('td'),h('td'),h('td'),h('td',{class:'n',text:money(sub)}),h('td'),h('td'),h('td')))};
+  for(const x of rows){const b=x.branch_id||'-';if(b!==cur){flush();cur=b;sub=0;subN=0;if(multi)trs.push(h('tr',{class:'brhead'},h('td',{colspan:'10',text:bn(x.branch_id)})))}
+    sub+=x.hold;subN++;i++;
+    trs.push(h('tr',{},h('td',{class:'n',text:String(i)}),h('td',{},h('b',{text:x.name})),h('td',{text:x.position||''}),h('td',{class:'n',text:x.sal?money(x.sal):'—'}),h('td',{class:'n',text:x.n?String(x.n):'—'}),h('td',{class:'n',text:x.p?num(x.p):'—'}),h('td',{class:'n'},h('b',{text:x.hold?money(x.hold):'—'})),h('td',{},h('span',{class:'sm',text:basis(x)})),h('td',{},h('span',{class:'sm',text:sanc(x)})),h('td',{style:'min-width:110px'})))}
+  flush();
+  trs.push(h('tr',{class:'tot'},h('td'),h('td',{text:'Итого ('+rows.length+')'}),h('td'),h('td'),h('td',{class:'n',text:String(rows.reduce((s,x)=>s+x.n,0))}),h('td',{class:'n',text:num(rows.reduce((s,x)=>s+x.p,0))}),h('td',{class:'n',text:money(tot)}),h('td'),h('td'),h('td')));
+  $('pTable').replaceChildren(tbl(['№','ФИО','Должность','Зарплата','Нарушений','Баллов','К удержанию','Основание','Взыскание','Подпись'],trs,[0,3,4,5,6]))}
+function downloadPayroll(){const{rows,bn,basis,sanc}=payrollData();if(!rows.length){msg('tCopyMsg','Удержаний за месяц нет.');return}
+  const data=rows.map((x,i)=>({'№':i+1,'ФИО':x.name,'Должность':x.position||'','Филиал':bn(x.branch_id),'Зарплата, сум':+x.sal||0,'Нарушений':x.n,'Баллов':+x.p,'К удержанию, сум':Math.round(x.hold),'Основание':basis(x),'Взыскание':sanc(x),'Подпись':''}));
+  data.push({'№':'','ФИО':'Итого','Должность':'','Филиал':'','Зарплата, сум':'','Нарушений':rows.reduce((s,x)=>s+x.n,0),'Баллов':rows.reduce((s,x)=>s+x.p,0),'К удержанию, сум':Math.round(rows.reduce((s,x)=>s+x.hold,0)),'Основание':'','Взыскание':'','Подпись':''});
+  bkDownload('Ведомость удержаний '+month+(curBranch?' '+brName(curBranch):'')+'.xlsx',makeXlsx([['Ведомость',data]]));if($('tCopyMsg'))$('tCopyMsg').textContent='Ведомость скачана.'}
+$('pXlsx').addEventListener('click',downloadPayroll);$('pPrint').addEventListener('click',()=>window.print());$('pAll').addEventListener('change',renderPayroll);
 function holdCell(x){const box=h('div',{});
   const show=()=>{box.replaceChildren(h('b',{text:money(x.hold)}),x.adj?h('span',{class:'ctl own',title:x.adj.note||'',text:'вручную'}):'',x.adj&&x.adj.note?h('span',{class:'sm',text:x.adj.note}):'',x.adj?h('span',{class:'sm',text:'по расчёту: '+money(x.auto)}):'',x.adj&&x.cap!=null&&x.adj.amount>x.cap?h('span',{class:'ctl bad',text:'больше лимита'}):'',
     can('edit_fines')?h('div',{style:'margin-top:4px'},h('button',{class:'mini',type:'button',text:x.adj?'Изменить':'Изменить сумму',onclick:edit})):'')};
