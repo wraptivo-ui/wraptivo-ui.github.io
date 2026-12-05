@@ -531,7 +531,7 @@ function lgUi(){$('lgPinL').classList.toggle('hide',emailMode);$('lgEmailBox').c
 $('lgMode').addEventListener('click',()=>{emailMode=!emailMode;signup=false;lgUi();(emailMode?$('lgEmail'):$('lgPin')).focus()});
 $('lgSignup').addEventListener('click',()=>{signup=!signup;lgUi()});
 $('lgForm').addEventListener('submit',async e=>{e.preventDefault();const err=$('lgErr'),btn=$('lgBtn');err.textContent='';btn.disabled=true;
-  try{if(!emailMode){const pin=$('lgPin').value.replace(/\D/g,'');if(pin.length!==8)throw new Error('Код — 8 цифр');const{error}=await sb.auth.signInWithPassword(await pinCreds(pin));if(error)throw error}
+  try{if(!emailMode){const pin=$('lgPin').value.replace(/\D/g,'');if(pin.length<6||pin.length>8)throw new Error('Код — от 6 до 8 цифр');const{error}=await sb.auth.signInWithPassword(await pinCreds(pin));if(error)throw error}
     else{const email=$('lgEmail').value.trim().toLowerCase(),password=$('lgPass').value;if(!email||password.length<6)throw new Error('Введите email и пароль (не короче 6 символов)');
       if(signup){const{data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(!data.session){const r=await sb.auth.signInWithPassword({email,password});if(r.error)throw r.error}}
       else{const{error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}}}
