@@ -23,11 +23,11 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.45 var(--font);-webkit-text-size-adjust:100%;overflow-x:clip}
 h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
 button,input,select,textarea{font:inherit;color:inherit}
-.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:none;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:#000;border-bottom:3px solid var(--accent)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:#000}
 header.top{box-shadow:0 6px 20px -10px rgba(0,0,0,.5)}
-@media(min-width:900px){header.top{width:calc(min(100%,1320px) - 2*max(16px,env(safe-area-inset-left,0px)));margin-inline:auto}header.top>.wrap{padding-left:8px;padding-right:8px}}
+@media(min-width:900px){header.top{width:calc(100% - 2*max(16px,env(safe-area-inset-left,0px)));margin-inline:auto}header.top>.wrap{padding-left:8px;padding-right:8px}}
 .topin{display:flex;align-items:center;flex-wrap:wrap;row-gap:0;gap:18px;padding-block:10px 0}
 .brand{display:flex;align-items:center;gap:14px;min-width:0}
 .logo{height:36px;width:auto;display:block;flex:none}
@@ -467,7 +467,7 @@ td.barc{position:relative}
 
 <script>
 // версия: исправления +0.0.1, новые возможности +0.1.0, большие переделки +1.0.0
-const APP_VERSION='1.0.1';document.getElementById('appVer').textContent='версия '+APP_VERSION;
+const APP_VERSION='1.0.2';document.getElementById('appVer').textContent='версия '+APP_VERSION;
 
 {
 const SB_URL='https://ethxczunntvaoalkbuus.supabase.co';
