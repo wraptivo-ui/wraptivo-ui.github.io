@@ -184,6 +184,7 @@ td.barc{position:relative}
       <button role="tab" data-t="catalog" aria-selected="false" id="catalogTab">Справочник</button>
       <button role="tab" data-t="access" aria-selected="false" class="hide" id="accessTab">Доступ</button>
       <button role="tab" data-t="history" aria-selected="false" class="hide" id="historyTab">История</button>
+      <button role="tab" data-t="backup" aria-selected="false" class="hide">Резерв</button>
     </nav>
     <div class="who"><span id="whoName"></span><span class="role" id="whoRole"></span><button type="button" id="logout">Выйти</button></div>
   </div>
@@ -420,6 +421,45 @@ td.barc{position:relative}
       <div id="hList"></div>
     </div>
   </section>
+
+  <section id="backup" class="view hide">
+    <div class="card">
+      <h2>Резервные копии</h2>
+      <p class="sub">Копия — это все данные сайта: записи нарушений, сотрудники, филиалы, справочник, настройки и пороги, ручные штрафы, снятые взыскания. Пароли и коды входа в копию не попадают.</p>
+      <div class="bar" style="gap:10px;flex-wrap:wrap">
+        <button class="btn" type="button" id="bkXlsx">⬇ Скачать Excel</button>
+        <button class="ghost" type="button" id="bkJson">⬇ Скачать полную копию (.json)</button>
+        <button class="ghost" type="button" id="bkGd">☁ Сохранить в Google Диск</button>
+      </div>
+      <p class="sub" style="margin:8px 0 0">Excel — чтобы смотреть и считать. Файл .json — точная копия, из неё сайт можно восстановить. Храните оба: на компьютере, в Google Диске, в Telegram «Избранное».</p>
+      <div id="bkMsg"></div>
+    </div>
+    <div class="card">
+      <div class="shead"><h2>Копии в облаке</h2><button class="ghost" type="button" id="bkNow">+ Сделать копию сейчас</button></div>
+      <p class="sub" style="margin:0 0 10px">Каждую ночь в 03:17 сайт сам сохраняет копию. Хранятся 30 последних автоматических и 30 ручных копий. Перед каждым восстановлением тоже делается копия — на случай, если восстановили не то.</p>
+      <div id="bkList"></div>
+    </div>
+    <div class="card" id="bkGdCard">
+      <h2>Google Диск</h2>
+      <p class="sub" style="margin:0 0 10px" id="bkGdState"></p>
+      <details class="hint" id="bkGdSetup"><summary>Как подключить (один раз, делает владелец)</summary>
+        <ol class="sub" style="margin:6px 0 10px;padding-left:18px;line-height:1.6">
+          <li>Откройте <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">console.cloud.google.com → APIs &amp; Services → Credentials</a> под своим Google-аккаунтом, создайте проект (любое имя).</li>
+          <li>В «Library» найдите <b>Google Drive API</b> и нажмите Enable.</li>
+          <li>«OAuth consent screen»: тип External, название «Баллы дисциплины», ваша почта; в «Test users» добавьте свою почту (и почты тех, кто будет сохранять).</li>
+          <li>«Credentials» → Create credentials → <b>OAuth client ID</b> → тип Web application. В «Authorized JavaScript origins» добавьте <code>https://discipline-mart.netlify.app</code> и <code>https://wraptivo-ui.github.io</code>.</li>
+          <li>Скопируйте Client ID (оканчивается на .apps.googleusercontent.com) и вставьте ниже.</li>
+        </ol>
+        <div class="bar"><label style="flex:1">Client ID<input id="bkGdId" placeholder="1234…apps.googleusercontent.com"></label><button class="btn" type="button" id="bkGdSave">Сохранить</button></div>
+      </details>
+    </div>
+    <div class="card hide" id="bkRestoreCard">
+      <h2>Восстановить из файла</h2>
+      <p class="sub" style="margin:0 0 10px">Только для владельца. Записи из копии добавятся и обновятся до состояния копии; то, что появилось позже, не удаляется. Перед восстановлением сайт сам сохранит текущее состояние в облако.</p>
+      <div class="bar"><label style="flex:1">Файл копии (.json)<input type="file" id="bkFile" accept=".json,application/json"></label></div>
+      <div id="bkPreview"></div>
+    </div>
+  </section>
   <footer class="copyr">© The MART · программа «Баллы дисциплины»</footer>
 </main>
 
@@ -450,7 +490,7 @@ let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPE
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[],lifts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();$('fDate').max=today();$('fDate').min=minDate();
-const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит пороги штрафа и настройки (в «Справочнике»)'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»']]],
+const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит пороги штрафа и настройки (в «Справочнике»)'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»'],['tab_backup','Видит «Резерв» — скачивает и сохраняет копии']]],
  ['Журнал и штрафы',[['write_entries','Записывает нарушения'],['del_own','Удаляет свои записи'],['del_any','Удаляет любые записи'],['edit_fines','Меняет сумму штрафа вручную']]],
  ['Данные',[['edit_staff','Добавляет и меняет сотрудников'],['edit_catalog','Меняет справочник нарушений'],['edit_settings','Меняет настройки, пороги и филиалы'],['all_branches','Видит все филиалы (без ограничения)']]],
  ['Доступ',[['users_staff','Управляет управляющими и «Просмотр»'],['users_admins','Управляет админами']]]];
@@ -475,9 +515,9 @@ tick();setInterval(tick,15000);
 
 /* ---------- вкладки ---------- */
 const tabs=[...document.querySelectorAll('#tabs button')];
-const SECTIONS=['journal','totals','rating','violators','staff','catalog','access','history'];
+const SECTIONS=['journal','totals','rating','violators','staff','catalog','access','history','backup'];
 function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can('tab_'+b.dataset.t))}
-function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators'].includes(t));try{history.replaceState(null,'','#'+t)}catch{}}
+function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='backup')loadBackup();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators','backup'].includes(t));try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -1386,6 +1426,99 @@ function describe(r){const o=r.old_data||{},n=r.new_data||{},d=r.action==='delet
   const ch=Object.keys({...o,...n}).filter(k=>!SKIP.has(k)&&JSON.stringify(o[k])!==JSON.stringify(n[k])).map(k=>(FLD[k]||k)+': '+fv(k,o[k])+' → '+fv(k,n[k]));
   return{a:'Изменено',t:(who?who+': ':'')+(ch.join('; ')||'без видимых изменений')}}
 let histRows=[];
+// свой генератор .xlsx (без внешних библиотек): листы → XML → zip без сжатия
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+  for(const[name,str]of files){const nb=enc.encode(name),db=enc.encode(str),crc=crc32(db);
+    const loc=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0)]);
+    parts.push(loc,nb,db);cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nb);
+    off+=loc.length+nb.length+db.length}
+  const csz=cen.reduce((a,x)=>a+x.length,0);
+  return new Blob([...parts,...cen,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(csz),...u32(off),...u16(0)])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xEsc=v=>String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+function makeXlsx(sheets){const files=[],ws=[];
+  sheets.forEach(([name,rows],si)=>{const keys=rows.length?Object.keys(rows[0]):['Нет данных'];const data=rows.length?rows.map(r=>keys.map(k=>r[k])):[];
+    const cell=(v,r,c,st)=>{const ref=colL(c)+(r+1);if(v==null||v==='')return st?`<c r="${ref}" s="${st}"/>`:'';if(typeof v==='number'&&isFinite(v))return`<c r="${ref}"${st?` s="${st}"`:''}><v>${v}</v></c>`;return`<c r="${ref}" t="inlineStr"${st?` s="${st}"`:''}><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`};
+    const widths=keys.map((k,c)=>Math.min(45,Math.max(String(k).length,...data.slice(0,300).map(r=>String(r[c]??'').length))+2));
+    const last=colL(keys.length-1)+(data.length+1);
+    const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+
+      '<cols>'+widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols><sheetData>'+
+      '<row r="1">'+keys.map((k,c)=>cell(k,0,c,1)).join('')+'</row>'+data.map((r,ri)=>`<row r="${ri+2}">`+r.map((v,c)=>cell(v,ri+1,c,0)).join('')+'</row>').join('')+
+      '</sheetData>'+(data.length?`<autoFilter ref="A1:${last}"/>`:'')+'</worksheet>';
+    files.push([`xl/worksheets/sheet${si+1}.xml`,xml]);ws.push(name.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31))});
+  files.unshift(['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+ws.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+ws.map((n,i)=>`<sheet name="${xEsc(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets>'+ws.map((n,i)=>sheets[i][1].length?`<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xEsc(n)}'!$A$1:$${colL(Object.keys(sheets[i][1][0]).length-1)}$${sheets[i][1].length+1}</definedName></definedNames>`:'').join('').replace(/<\/definedNames><definedNames>/g,'')+'</workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+ws.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${ws.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2B3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']);
+  return zipStore(files)}
+/* ---------- резервные копии ---------- */
+const BK_TABLES=[['entries','Записи'],['employees','Сотрудники'],['branches','Филиалы'],['violations','Справочник'],['fine_adjust','Ручные штрафы'],['sanction_lift','Снятые взыскания']];
+const bkStamp=d=>{const x=d?new Date(d):new Date();return iso(x)+'_'+pad(x.getHours())+'-'+pad(x.getMinutes())};
+function bkDownload(name,blob){const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+async function bkSnapshot(){const{data,error}=await sb.rpc('backup_snapshot');if(error)throw error;return data}
+const ST_RU={ok:'учтено',pending:'на проверке',annulled:'аннулировано'};
+function bkSheets(d){const brN=id=>(d.branches||[]).find(b=>b.id===id)?.name||'';const empN=id=>(d.employees||[]).find(e=>e.id===id)?.name||'';const dt=v=>v?String(v).slice(0,10):'';const tm=v=>v?new Date(v).toLocaleString('ru-RU'):'';
+  return[
+  ['Записи',(d.entries||[]).map(e=>({'Дата':dt(e.date),'Сотрудник':e.emp_name,'Должность':e.position||'','Филиал':brN(e.branch_id),'Код':e.code,'Нарушение':e.name,'Баллы за 1':+e.points,'Кол-во':+e.qty,'Повтор №':+e.repeat_no||1,'Множитель':+e.mult||1,'Итого баллов':+e.total,'Статус':ST_RU[e.status]||e.status||'учтено','Причина аннулирования':e.annul_reason||'','Оспорено':e.disputed?'да':'','Текст сотрудника':e.dispute_note||'','Ознакомлен':tm(e.ack_at),'Кто записал':e.by_name||'','Откуда':e.source==='telegram'?'Telegram':'сайт','Комментарий':e.comment||'','Создано':tm(e.created_at)}))],
+  ['Сотрудники',(d.employees||[]).map(e=>({'ФИО':e.name,'Должность':e.position||'','Филиал':brN(e.branch_id),'Средняя зарплата':+e.salary||0,'Принят':dt(e.hired_on),'Уволен':dt(e.fired_on),'Работает':e.active?'да':'нет'}))],
+  ['Филиалы',(d.branches||[]).map(b=>({'Филиал':b.name,'Свои пороги':b.settings?'да':'нет'}))],
+  ['Справочник',(d.violations||[]).map(v=>({'Код':v.code,'Нарушение':v.name,'Раздел':v.section||'','Баллы':+v.points,'Вес в рейтинге':v.weight!=null?+v.weight:'','Порядок':+v.sort||0}))],
+  ['Ручные штрафы',(d.fine_adjust||[]).map(a=>({'Месяц':a.month,'Сотрудник':empN(a.emp_id),'Сумма':+a.amount,'Примечание':a.note||''}))],
+  ['Снятые взыскания',(d.sanction_lift||[]).map(a=>({'Месяц':a.month,'Сотрудник':empN(a.emp_id),'Снято':dt(a.lifted_at),'Причина':a.note||'','Кто снял':a.by_name||''}))],
+  ['Доступ',(d.app_users||[]).map(u=>({'Имя':u.display_name||'','Почта / вход':u.login_type==='code'?'по коду':u.email,'Роль':ROLES[u.role]||u.role,'Активен':u.active?'да':'нет'}))]]}
+async function bkXlsxBlob(d){return makeXlsx(bkSheets(d))}
+const bkJsonBlob=d=>new Blob([JSON.stringify(d)],{type:'application/json'});
+async function bkBusy(btn,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='Готовлю…';try{await fn()}catch(e){msg('bkMsg',errText(e),'bad')}finally{btn.disabled=false;btn.textContent=t}}
+$('bkXlsx').addEventListener('click',ev=>bkBusy(ev.currentTarget,async()=>{const d=await bkSnapshot();bkDownload('Баллы дисциплины '+bkStamp()+'.xlsx',await bkXlsxBlob(d))}));
+$('bkJson').addEventListener('click',ev=>bkBusy(ev.currentTarget,async()=>{const d=await bkSnapshot();bkDownload('Баллы дисциплины — копия '+bkStamp()+'.json',bkJsonBlob(d))}));
+$('bkNow').addEventListener('click',ev=>bkBusy(ev.currentTarget,async()=>{const{error}=await sb.rpc('make_backup',{p_kind:'manual'});if(error)throw error;msg('bkMsg','Копия сохранена в облаке.','ok');loadBackups()}));
+const BK_KIND={auto:'автоматическая',manual:'вручную',before_restore:'перед восстановлением'};
+async function loadBackups(){const box=$('bkList');box.replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));
+  const{data,error}=await sb.from('backups').select('id,created_at,kind,by_name,counts').order('created_at',{ascending:false}).limit(100);
+  if(error){box.replaceChildren(h('p',{class:'muted',text:errText(error)}));return}
+  if(!data.length){box.replaceChildren(h('p',{class:'muted',text:'Копий пока нет. Первая автоматическая появится сегодня ночью — или нажмите «Сделать копию сейчас».'}));return}
+  const get=async id=>{const{data:r,error}=await sb.from('backups').select('data,created_at').eq('id',id).single();if(error)throw error;return r};
+  box.replaceChildren(tbl(['Когда','Тип','Кто','Записей','Сотрудников',''],data.map(b=>{const c=b.counts||{};
+    const btns=[h('button',{class:'mini',type:'button',text:'Excel',onclick:ev=>bkBusy(ev.currentTarget,async()=>{const r=await get(b.id);bkDownload('Баллы дисциплины '+bkStamp(r.created_at)+'.xlsx',await bkXlsxBlob(r.data))})}),
+      h('button',{class:'mini',type:'button',text:'.json',onclick:ev=>bkBusy(ev.currentTarget,async()=>{const r=await get(b.id);bkDownload('Баллы дисциплины — копия '+bkStamp(r.created_at)+'.json',bkJsonBlob(r.data))})})];
+    if(isTrueOwner())btns.push(h('button',{class:'mini',type:'button',text:'Восстановить',onclick:ev=>bkBusy(ev.currentTarget,async()=>{const r=await get(b.id);bkPreview(r.data,'копии от '+new Date(r.created_at).toLocaleString('ru-RU'));$('bkRestoreCard').scrollIntoView({behavior:'smooth'})})}));
+    if(can('tab_backup'))btns.push(delBtn(async btn=>{btn.disabled=true;const{error}=await sb.from('backups').delete().eq('id',b.id);if(error){btn.disabled=false;btn.textContent='Нет прав'}else loadBackups()}));
+    return h('tr',{},h('td',{text:new Date(b.created_at).toLocaleString('ru-RU')}),h('td',{text:BK_KIND[b.kind]||b.kind}),h('td',{text:b.by_name||'—'}),h('td',{class:'n',text:String(c.entries??'')}),h('td',{class:'n',text:String(c.employees??'')}),h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},...btns)))}),[3,4]))}
+function bkPreview(d,label){const box=$('bkPreview');$('bkRestoreCard').classList.remove('hide');
+  if(!d||d.app!=='discipline-mart'){box.replaceChildren(h('div',{class:'banner bad',text:'Это не файл резервной копии «Баллы дисциплины».'}));return}
+  const n=k=>Array.isArray(d[k])?d[k].length:0;
+  const go=delBtn(async b=>{b.disabled=true;b.textContent='Восстанавливаю…';const{data:r,error}=await sb.rpc('restore_backup',{d});
+    if(error){b.disabled=false;b.textContent='Восстановить';box.append(h('div',{class:'banner bad',text:'Не получилось: '+errText(error)+'. Ничего не изменено.'}));return}
+    const ch=Object.entries(r||{}).filter(([k,v])=>k!=='before_backup'&&v>0).map(([k,v])=>(BK_TABLES.find(t=>t[0]===k)?.[1]||k)+': '+v);
+    box.replaceChildren(h('div',{class:'banner ok',text:'Готово. '+(ch.length?'Изменено — '+ch.join(', ')+'.':'Данные уже совпадали с копией, ничего менять не пришлось.')+' Состояние до восстановления сохранено в облаке.'}));
+    rangeCache.clear();lastViolKey='';await loadAll();loadBackups()},'Восстановить');
+  box.replaceChildren(h('div',{class:'banner'},'Восстановление из '+label+(d.created_at?' ('+new Date(d.created_at).toLocaleString('ru-RU')+')':'')+': записей '+n('entries')+', сотрудников '+n('employees')+', филиалов '+n('branches')+', нарушений в справочнике '+n('violations')+'. Нажмите кнопку дважды, чтобы подтвердить.'),h('div',{style:'margin-top:8px'},go))}
+$('bkFile').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{bkPreview(JSON.parse(await f.text()),'файла «'+f.name+'»')}catch{$('bkPreview').replaceChildren(h('div',{class:'banner bad',text:'Файл не читается — нужен .json, скачанный на этой вкладке.'}))}});
+// Google Диск: вход через Google в браузере, файлы попадают в папку «Баллы дисциплины — резерв»
+let gdClientId='',gdToken=null,gdTokenExp=0;
+function loadGsi(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=res;sc.onerror=()=>rej(new Error('Не удалось загрузить вход Google.'));document.head.append(sc)})}
+async function gdAuth(){if(gdToken&&Date.now()<gdTokenExp)return gdToken;await loadGsi();return new Promise((res,rej)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:gdClientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error)return rej(new Error('Google: '+r.error));gdToken=r.access_token;gdTokenExp=Date.now()+(+r.expires_in-60)*1000;res(gdToken)},error_callback:e=>rej(new Error(e?.type==='popup_closed'?'Окно входа Google закрыто.':'Google: '+(e?.message||e?.type||'ошибка входа')))});tc.requestAccessToken()})}
+async function gdApi(url,opt={}){const tok=await gdAuth();const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});if(!r.ok)throw new Error('Google Диск ответил '+r.status+': '+(await r.text()).slice(0,200));return r.json()}
+async function gdFolder(){const q=encodeURIComponent("name='Баллы дисциплины — резерв' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  const l=await gdApi('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)');if(l.files?.length)return l.files[0].id;
+  return(await gdApi('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Баллы дисциплины — резерв',mimeType:'application/vnd.google-apps.folder'})})).id}
+async function gdUpload(name,blob,folder){const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name,parents:[folder]})],{type:'application/json'}));fd.append('file',blob);
+  return gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',{method:'POST',body:fd})}
+$('bkGd').addEventListener('click',ev=>{if(!gdClientId){$('bkGdSetup').open=true;$('bkGdCard').scrollIntoView({behavior:'smooth'});msg('bkMsg','Google Диск ещё не подключён — инструкция ниже.','bad');return}
+  bkBusy(ev.currentTarget,async()=>{await gdAuth();const d=await bkSnapshot();const folder=await gdFolder();const st=bkStamp();
+    const x=await gdUpload('Баллы дисциплины '+st+'.xlsx',await bkXlsxBlob(d),folder);await gdUpload('Баллы дисциплины — копия '+st+'.json',bkJsonBlob(d),folder);
+    $('bkMsg').replaceChildren(h('div',{class:'banner ok'},'Сохранено в Google Диск, папка «Баллы дисциплины — резерв». ',x.webViewLink?h('a',{href:x.webViewLink,target:'_blank',rel:'noopener',text:'Открыть Excel'}):''))})});
+$('bkGdSave').addEventListener('click',async ev=>{const v=$('bkGdId').value.trim();if(v&&!/\.apps\.googleusercontent\.com$/.test(v)){msg('bkMsg','Client ID должен оканчиваться на .apps.googleusercontent.com','bad');return}
+  ev.target.disabled=true;const{error}=await sb.from('settings').update({gdrive_client_id:v||null}).eq('id',1);ev.target.disabled=false;if(error){msg('bkMsg',errText(error),'bad');return}gdClientId=v;gdToken=null;drawGd();msg('bkMsg',v?'Google Диск подключён. Нажмите «Сохранить в Google Диск».':'Google Диск отключён.','ok')});
+function drawGd(){$('bkGdState').textContent=gdClientId?'Подключён. Кнопка «Сохранить в Google Диск» кладёт Excel и .json в папку «Баллы дисциплины — резерв» того Google-аккаунта, под которым вы войдёте. Сайт видит только свои файлы, остальной Диск — нет.':'Не подключён. Подключить может владелец по инструкции ниже — это один раз и бесплатно.';
+  $('bkGdSetup').classList.toggle('hide',!isTrueOwner());$('bkGdId').value=gdClientId}
+async function loadBackup(){if(!can('tab_backup'))return;$('bkRestoreCard').classList.toggle('hide',!isTrueOwner());
+  const{data}=await sb.from('settings').select('gdrive_client_id').eq('id',1).maybeSingle();gdClientId=data?.gdrive_client_id||'';drawGd();loadBackups()}
 async function loadHistory(){if(!can('tab_history'))return;if(!$('hTo').value)$('hTo').value=today();if(!$('hFrom').value)$('hFrom').value=addDays(today(),-6);
   $('hList').replaceChildren(h('p',{class:'muted',text:'Загрузка…'}));
   let q=sb.from('audit_log').select('*').gte('at',$('hFrom').value+'T00:00:00').lte('at',$('hTo').value+'T23:59:59').order('at',{ascending:false}).limit(1000);if($('hTbl').value)q=q.eq('tbl',$('hTbl').value);
