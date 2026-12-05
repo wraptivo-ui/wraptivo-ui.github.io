@@ -79,6 +79,7 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 .tile.off{opacity:.55}.tile.all{background:var(--surface2)}.tile.all.on{background:#fff6cc}
 #empForm{grid-template-columns:minmax(160px,2fr) minmax(110px,1.2fr) minmax(120px,1.2fr) minmax(100px,1fr) minmax(130px,1fr) auto}@media(max-width:1500px){#empForm{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tedit{margin-top:10px;padding:10px 12px;border:1px solid var(--accent);border-radius:10px;background:#fffdf3}
+.ocrBox{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}.ocrBox .bar label{min-width:150px}
 .tedit .frow{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 #topFilters{padding:8px 16px}#topFilters .bar{gap:8px 20px;align-items:center}#topFilters label{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}#topFilters input,#topFilters select{width:auto;min-width:160px}#topFilters #status{padding:0!important}
 .erow{display:grid;grid-template-columns:150px minmax(200px,1.15fr) repeat(3,minmax(220px,1fr));gap:10px 12px;align-items:end}
@@ -316,27 +317,27 @@ td.barc{position:relative}
         <label>Принят с<input id="eHired" type="date"></label>
         <button class="btn" type="submit" style="justify-self:start">Добавить</button>
       </form>
+        <div id="ocrCard" class="ocrBox">
+        <h3 style="margin:0 0 6px;font-size:14px">📷 Добавить сотрудников по скриншоту</h3>
+        <p class="sub" style="margin:0 0 8px">Загрузите скриншот списка сотрудников (или вставьте его кнопками Ctrl+V). Сайт сам распознает ФИО и должности — проверьте список, исправьте при необходимости, выберите филиал и нажмите «Добавить». Можно вместо скриншота вставить текст списка.</p>
+        <div class="bar" style="margin-bottom:10px;align-items:end">
+          <label class="ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:1px dashed var(--line);border-radius:8px;padding:9px 14px;font-size:13px;color:var(--ink)"><input type="file" id="ocrFile" accept="image/*" multiple style="display:none">📷 Выбрать скриншот</label>
+          <label>Филиал<select id="ocrBranch"></select></label>
+          <label>Должность для всех<select id="ocrAllPos"><option value="">— как распознано —</option><option>Продавец</option><option>Кассир</option><option>Менеджер</option></select></label>
+          <label id="ocrNewWrap" class="hide">Название нового филиала<input id="ocrNew" placeholder="Например, Сергели"></label>
+        </div>
+        <details class="hint"><summary>Вставить текст вместо скриншота</summary><textarea id="ocrText" placeholder="Иванов Алексей Петрович — Кассир&#10;Каримова Нилуфар, продавец-консультант" style="margin-top:6px;min-height:80px"></textarea><div class="actions" style="margin-top:6px"><button class="ghost" type="button" id="ocrParse">Разобрать текст</button></div></details>
+        <div id="ocrStatus"></div>
+        <div id="ocrImgWrap" class="hide" style="position:relative;display:inline-block;margin:10px 0"><img id="ocrImg" alt="Загруженный скриншот" style="max-width:100%;max-height:260px;border:1px solid var(--line);border-radius:8px;display:block"><button type="button" id="ocrImgDel" class="mini" style="position:absolute;top:6px;right:6px;background:var(--surface);font-weight:600">✕ Удалить скриншот</button></div>
+        <div id="ocrList"></div>
+        <div class="actions hide" id="ocrActs"><button class="btn" type="button" id="ocrSave">Добавить выбранных</button><button class="ghost" type="button" id="ocrRow">+ Строка вручную</button><button class="ghost" type="button" id="ocrClear">✕ Удалить скриншот и список</button></div>
+        <div id="ocrMsg"></div>
+        <div id="ocrUndo"></div>
+      </div>
       <div class="bar" style="margin-bottom:10px"><label style="flex:1">Поиск<input id="eSearch" placeholder="ФИО или должность"></label><label style="min-width:140px">Показать<select id="eShow"><option value="active">Работают</option><option value="fired">Уволенные</option><option value="all">Все</option></select></label></div>
       <div id="eMsg"></div>
       <div id="eList"></div>
     </div>
-    </div>
-    <div class="card" id="ocrCard">
-      <h2>Добавить сотрудников по скриншоту</h2>
-      <p class="sub">Загрузите скриншот списка сотрудников (или вставьте его кнопками Ctrl+V). Сайт сам распознает ФИО и должности — проверьте список, исправьте при необходимости, выберите филиал и нажмите «Добавить». Можно вместо скриншота вставить текст списка.</p>
-      <div class="bar" style="margin-bottom:10px;align-items:end">
-        <label class="ghost" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:1px dashed var(--line);border-radius:8px;padding:9px 14px;font-size:13px;color:var(--ink)"><input type="file" id="ocrFile" accept="image/*" multiple style="display:none">📷 Выбрать скриншот</label>
-        <label>Филиал<select id="ocrBranch"></select></label>
-        <label>Должность для всех<select id="ocrAllPos"><option value="">— как распознано —</option><option>Продавец</option><option>Кассир</option><option>Менеджер</option></select></label>
-        <label id="ocrNewWrap" class="hide">Название нового филиала<input id="ocrNew" placeholder="Например, Сергели"></label>
-      </div>
-      <details class="hint"><summary>Вставить текст вместо скриншота</summary><textarea id="ocrText" placeholder="Иванов Алексей Петрович — Кассир&#10;Каримова Нилуфар, продавец-консультант" style="margin-top:6px;min-height:80px"></textarea><div class="actions" style="margin-top:6px"><button class="ghost" type="button" id="ocrParse">Разобрать текст</button></div></details>
-      <div id="ocrStatus"></div>
-      <div id="ocrImgWrap" class="hide" style="position:relative;display:inline-block;margin:10px 0"><img id="ocrImg" alt="Загруженный скриншот" style="max-width:100%;max-height:260px;border:1px solid var(--line);border-radius:8px;display:block"><button type="button" id="ocrImgDel" class="mini" style="position:absolute;top:6px;right:6px;background:var(--surface);font-weight:600">✕ Удалить скриншот</button></div>
-      <div id="ocrList"></div>
-      <div class="actions hide" id="ocrActs"><button class="btn" type="button" id="ocrSave">Добавить выбранных</button><button class="ghost" type="button" id="ocrRow">+ Строка вручную</button><button class="ghost" type="button" id="ocrClear">✕ Удалить скриншот и список</button></div>
-      <div id="ocrMsg"></div>
-      <div id="ocrUndo"></div>
     </div>
     
   </section>
@@ -491,7 +492,7 @@ td.barc{position:relative}
 
 <script>
 // версия: исправления +0.0.1, новые возможности +0.1.0, большие переделки +1.0.0
-const APP_VERSION='1.2.0';document.getElementById('appVer').textContent='версия '+APP_VERSION;
+const APP_VERSION='1.2.1';document.getElementById('appVer').textContent='версия '+APP_VERSION;
 
 {
 const SB_URL='https://ethxczunntvaoalkbuus.supabase.co';
@@ -546,7 +547,7 @@ tick();setInterval(tick,15000);
 const tabs=[...document.querySelectorAll('#tabs button')];
 const SECTIONS=['journal','totals','rating','violators','staff','catalog','access','history','backup'];
 function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can('tab_'+b.dataset.t))}
-function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='backup')loadBackup();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators','backup'].includes(t));try{history.replaceState(null,'','#'+t)}catch{}}
+function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can('tab_'+t)))t='journal';if(t==='history')loadHistory();if(t==='backup')loadBackup();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators','backup','staff'].includes(t));try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -990,12 +991,13 @@ function holdCell(x){const box=h('div',{});
 /* ---------- сотрудники ---------- */
 let staffEmp=null;
 function renderStaff(){renderOcr();const ed=can('edit_staff');$('empForm').classList.toggle('hide',!ed);
-  branchOptions($('eBranch'),{none:limited()?null:'Без филиала',cur:(staffBr&&staffBr!=='-'?staffBr:'')||curBranch||(limited()?myBranches[0]:''),list:myBrList()});
+  branchOptions($('eBranch'),{none:limited()?null:'Без филиала',cur:(staffBr&&staffBr!=='-'?staffBr:'')||(limited()?myBranches[0]:''),list:myBrList()});
+  if(staffBr&&staffBr!=='-'&&!$('ocrList').childElementCount&&[...$('ocrBranch').options].some(o=>o.value===staffBr))$('ocrBranch').value=staffBr;
   const q=norm($('eSearch').value.trim()),show=$('eShow').value;
   const inBr=e=>!staffBr||(staffBr==='-'?!e.branch_id:e.branch_id===staffBr);
-  const list=visEmps().filter(e=>inBr(e)&&(show==='all'||e.id===staffEmp||(show==='fired'?!e.active:e.active))&&(!q||norm(e.name+' '+(e.position||'')).includes(q))).sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru'));
+  const list=staffEmps().filter(e=>inBr(e)&&(show==='all'||e.id===staffEmp||(show==='fired'?!e.active:e.active))&&(!q||norm(e.name+' '+(e.position||'')).includes(q))).sort((a,b)=>(!a.active)-(!b.active)||a.name.localeCompare(b.name,'ru'));
   $('eTitle').textContent='Сотрудники'+(staffBr?' · '+(staffBr==='-'?'без филиала':brName(staffBr)):'')+' ('+list.length+')';
-  if(!list.length){$('eList').replaceChildren(h('p',{class:'muted',text:visEmps().length?'Никого не найдено.':'Сотрудников пока нет.'}));return}
+  if(!list.length){$('eList').replaceChildren(h('p',{class:'muted',text:staffEmps().length?'Никого не найдено.':'Сотрудников пока нет.'}));return}
   const save=async(e,k,v,el,old)=>{const{error}=await sb.from('employees').update({[k]:v}).eq('id',e.id);if(error){el.value=old??'';el.title=errText(error);el.style.borderColor='var(--bad)';return false}e[k]=v;renderEmpSelect();return true};
   const field=(e,k,type)=>{if(!ed)return h('span',{text:k==='salary'?(e.salary?money(e.salary):'—'):(e[k]||'—')});const i=h('input',{type,value:e[k]??'','aria-label':k});i.addEventListener('change',async()=>{const v=type==='number'?(+i.value||0):i.value.trim().replace(/\s+/g,' ');if(v!==e[k]&&await save(e,k,v,i,e[k])&&(k==='name'||k==='position'))renderStaff()});return i};
   const brSel=e=>{if(!ed)return h('span',{text:brName(e.branch_id)||'—'});const s=h('select',{'aria-label':'Филиал'});branchOptions(s,{none:limited()?null:'Без филиала',cur:e.branch_id||'',list:myBrList()});s.addEventListener('change',async()=>{if(await save(e,'branch_id',s.value||null,s,e.branch_id||'')){renderBranches();renderStaff()}});return s};
@@ -1293,6 +1295,7 @@ $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(!isEditor()
   if(error)return msg('sMsg',errText(error),'bad');await loadStatic();await loadEntries();sDirty=false;renderAll();$('sTarget').value=bid;loadDraft();msg('sMsg','Сохранено.','ok')});
 
 /* ---------- филиалы ---------- */
+const staffEmps=()=>emps.filter(e=>!limited()||myBranches.includes(e.branch_id));
 let staffBr='';// выбранный филиал на вкладке «Сотрудники и филиалы»: '' — все, '-' — без филиала
 function renderBranches(){const ed=isEditor();$('brForm').classList.toggle('hide',!ed);
   const list=myBrList(),act=e=>e.active;
@@ -1301,8 +1304,8 @@ function renderBranches(){const ed=isEditor();$('brForm').classList.toggle('hide
   if(!list.length){$('brList').replaceChildren(h('p',{class:'muted',text:'Филиалов пока нет — всё работает как один магазин.'}));return}
   const pick=id=>{staffBr=staffBr===id?'':id;renderBranches();renderStaff()};
   const tile=(id,name,n,extra,cls)=>h('button',{type:'button',class:'tile'+(cls||'')+(staffBr===id?' on':''),'aria-pressed':String(staffBr===id),onclick:()=>pick(id)},h('b',{text:name}),h('span',{class:'t2',text:n+' сотр.'}),extra?h('span',{class:'t3',text:extra}):'');
-  const noBr=visEmps().filter(e=>!e.branch_id&&act(e)).length;
-  const tiles=[tile('','Все филиалы',visEmps().filter(act).length,'',' all'),...list.map(b=>tile(b.id,b.name,emps.filter(e=>e.branch_id===b.id&&act(e)).length,b.settings?'свои настройки':'')),...(noBr&&!limited()?[tile('-','Без филиала',noBr,'')]:[])];
+  const noBr=staffEmps().filter(e=>!e.branch_id&&act(e)).length;
+  const tiles=[tile('','Все филиалы',staffEmps().filter(act).length,'',' all'),...list.map(b=>tile(b.id,b.name,emps.filter(e=>e.branch_id===b.id&&act(e)).length,b.settings?'свои настройки':'')),...(noBr&&!limited()?[tile('-','Без филиала',noBr,'')]:[])];
   const box=[h('div',{class:'tiles'},...tiles)];
   const b=list.find(x=>x.id===staffBr);
   if(b&&ed){const inp=h('input',{value:b.name,'aria-label':'Название филиала'});
