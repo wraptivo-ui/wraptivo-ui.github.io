@@ -213,6 +213,8 @@ td.barc{position:relative}
       <button role="tab" data-t="journal" aria-selected="true">Журнал</button>
       <button role="tab" data-t="totals" aria-selected="false">Итоги</button>
       <button role="tab" data-t="payroll" aria-selected="false">Ведомость</button>
+      <button role="tab" data-t="rewards" aria-selected="false">Поощрения</button>
+      <button role="tab" data-t="docs" aria-selected="false">Документы</button>
       <button role="tab" data-t="rating" aria-selected="false">Рейтинг</button>
       <button role="tab" data-t="violators" aria-selected="false">Нарушители</button>
       <button role="tab" data-t="staff" aria-selected="false">Сотрудники и филиалы</button>
@@ -247,6 +249,19 @@ td.barc{position:relative}
       <div class="crow"><label>Комментарий<input id="fCom" placeholder="Необязательно"></label><button class="btn" type="submit">Записать</button><span class="preview" id="fPrev"></span></div>
       <div id="fMsg"></div>
     </form>
+    <details class="card" id="attCard">
+      <summary><b>⏱ Опоздания из табеля или турникета</b> <span class="muted">— Excel (.xlsx) или CSV: ФИО, дата, время прихода</span></summary>
+      <p class="sub" style="margin:8px 0">Выгрузите из турникета, Face ID или 1С отчёт о приходах (первая строка — заголовки: «ФИО», «Дата», «Приход»; можно «Начало смены»). Сайт сам найдёт сотрудников, посчитает опоздания и покажет, что будет записано. <a href="#" id="aSample">Скачать образец</a></p>
+      <div class="frow" style="grid-template-columns:minmax(110px,.6fr) minmax(110px,.6fr) minmax(220px,2fr) auto minmax(220px,1.5fr)">
+        <label>Начало смены<input id="aStart" type="time" value="09:00"></label>
+        <label>Допуск, мин<input id="aGrace" type="number" min="0" max="120" value="5"></label>
+        <label>Код нарушения<select id="aCode"></select></label>
+        <button class="ghost" type="button" id="aSave">Сохранить</button>
+        <label>Файл табеля<input id="aFile" type="file" accept=".xlsx,.csv,.txt,text/csv"></label>
+      </div>
+      <label class="chk hide"><input type="checkbox" id="aAll"> все</label>
+      <div id="aMsg"></div><div id="aOut"></div>
+    </details>
     <details class="card" id="bulkCard">
       <summary><b>Быстрый ввод по шаблону</b> <span class="muted">— например, из Telegram</span></summary>
       <p class="sub" style="margin-top:10px">Одна строка — одно нарушение. В строке в любом порядке: <b>дата</b> (04.12 или 4.12, можно не писать), <b>филиал</b> (можно не писать), <b>код</b>, <b>имя и фамилия</b>, при желании количество и комментарий. Пример: <span class="mono">4.12 Дружба 1.01 Иванов Алексей 2 опоздал</span>. Можно вставлять сообщения из Telegram как есть.</p>
@@ -259,6 +274,58 @@ td.barc{position:relative}
       <div class="bar" style="margin-bottom:12px"><label style="flex:1">Поиск<input id="jSearch" placeholder="ФИО, код или нарушение"></label><label>Показать<select id="jStat"><option value="">Все записи</option><option value="pending">На проверке</option><option value="disputed">Оспоренные</option><option value="annulled">Аннулированные</option></select></label></div>
       <div id="jAlert"></div>
       <div id="jList"></div>
+    </div>
+  </section>
+
+  <section id="rewards" class="view hide">
+    <div class="card">
+      <div class="shead"><h2 id="wTitle">Поощрения</h2></div>
+      <div class="kpis" id="wKpi"></div>
+      <form id="wForm" class="frow" style="grid-template-columns:minmax(180px,1.4fr) minmax(170px,1fr) minmax(200px,2fr) minmax(110px,.8fr) minmax(130px,.8fr) auto">
+        <label>Сотрудник<select id="wEmp" required></select></label>
+        <label>Вид<select id="wKind"><option value="thanks">👏 Благодарность</option><option value="bonus">💰 Премия</option><option value="best">🏆 Лучший сотрудник месяца</option></select></label>
+        <label>За что<input id="wText" placeholder="Напр.: помог закрыть смену, отличный отзыв покупателя"></label>
+        <label id="wAmtL" class="hide">Премия, сум<input id="wAmt" type="number" min="0" step="10000" placeholder="0"></label>
+        <label>Дата<input id="wDate" type="date"></label>
+        <button class="btn" type="submit">Добавить</button>
+        <label class="chk hide" id="wForceL" style="grid-column:1/-1"><input type="checkbox" id="wForce"> Всё равно добавить (у сотрудника взыскание в этом месяце)</label>
+      </form>
+      <div id="wMsg"></div>
+      <div id="wList" style="margin-top:12px"></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h2>👏 Без нарушений за месяц</h2><div id="wClean"></div><div id="wCleanAct"></div></div>
+      <div class="card"><h2>🏆 Лучший сотрудник месяца</h2><p class="sub" style="margin:0 0 8px">По одному на филиал. Подсказка — кто весь месяц без нарушений.</p><div class="tiles" id="wBest"></div><input type="hidden" id="wBestEmp"></div>
+    </div>
+  </section>
+
+  <section id="docs" class="view hide">
+    <div class="card">
+      <div class="shead"><h2 id="dTitle">Документы</h2></div>
+      <p class="sub" style="margin:0 0 10px">Порядок по закону: 1) запросить письменное объяснение — 2 рабочих дня; 2) получить объяснительную или составить акт об отказе; 3) оформить приказ и ознакомить сотрудника под подпись за 3 рабочих дня. Взыскание — не позже месяца со дня обнаружения.</p>
+      <div id="dMsg"></div>
+      <div class="shead"><h3 style="margin:0;font-size:15px">1. Объяснительные</h3><label style="min-width:230px">Показать<select id="dFlt"><option value="need">Нужно оформить</option><option value="wait">Ждём ответа</option><option value="hold">С удержанием или серьёзные</option><option value="all">Все нарушения месяца</option></select></label></div>
+      <div id="dExplain"></div>
+    </div>
+    <div class="card">
+      <h2>2. Приказы о взыскании</h2>
+      <div id="dNeed"></div><div id="dOrderForm"></div>
+      <div id="dOrders"></div>
+    </div>
+    <div class="card">
+      <div class="shead"><h2>3. Беседы и план исправления</h2><label style="min-width:160px">Показать<select id="cShow"><option value="open">Текущие</option><option value="all">Все</option></select></label></div>
+      <p class="sub" style="margin:0 0 8px">После беседы записываете, о чём договорились, и дату проверки (обычно через 30 дней). В срок сайт напомнит и покажет, были ли нарушения после беседы.</p>
+      <div id="cDue"></div><div id="cCand"></div>
+      <form id="cForm" class="frow" style="grid-template-columns:minmax(180px,1.3fr) minmax(130px,.7fr) minmax(180px,1.3fr) minmax(220px,2fr) minmax(130px,.7fr) auto;margin-bottom:10px">
+        <label>Сотрудник<select id="cEmp" required></select></label>
+        <label>Дата беседы<input id="cDate" type="date"></label>
+        <label>Тема<input id="cTopic" placeholder="Напр.: опоздания"></label>
+        <label>О чём договорились<input id="cAgree" required placeholder="Напр.: приходить к 8:50, без опозданий месяц"></label>
+        <label>Проверить<input id="cCheck" type="date"></label>
+        <button class="btn" type="submit">Записать</button>
+      </form>
+      <div id="cMsg"></div>
+      <div id="cList"></div>
     </div>
   </section>
 
@@ -514,7 +581,7 @@ td.barc{position:relative}
 
 <script>
 // версия: исправления +0.0.1, новые возможности +0.1.0, большие переделки +1.0.0
-const APP_VERSION='1.4.0';document.getElementById('appVer').textContent='версия '+APP_VERSION;
+const APP_VERSION='1.5.0';document.getElementById('appVer').textContent='версия '+APP_VERSION;
 
 {
 const SB_URL='https://ethxczunntvaoalkbuus.supabase.co';
@@ -542,8 +609,9 @@ let gcfg={cap_pct:30,scale:[],level_window:'month',level_days:90,repeat:DEF_REPE
 let branches=[],catalog=[],emps=[],allEntries=[],users=[],adjusts=[],lifts=[];
 let month=today().slice(0,7),curBranch=ls.get('branch')||'';
 $('month').value=month;$('fDate').value=today();$('fDate').max=today();$('fDate').min=minDate();
-const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит пороги штрафа и настройки (в «Справочнике»)'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»'],['tab_backup','Видит «Резерв» — скачивает и сохраняет копии']]],
+const CAPS=[['Вкладки',[['tab_totals','Видит «Итоги»'],['tab_rating','Видит «Рейтинг»'],['tab_violators','Видит «Нарушители»'],['tab_staff','Видит «Сотрудники»'],['tab_catalog','Видит «Справочник»'],['tab_settings','Видит пороги штрафа и настройки (в «Справочнике»)'],['tab_access','Видит «Доступ»'],['tab_history','Видит «История»'],['tab_rewards','Видит «Поощрения»'],['tab_docs','Видит «Документы»'],['tab_backup','Видит «Резерв» — скачивает и сохраняет копии']]],
  ['Журнал и штрафы',[['write_entries','Записывает нарушения'],['del_own','Удаляет свои записи'],['del_any','Удаляет любые записи'],['edit_fines','Меняет сумму штрафа вручную']]],
+ ['Документы и поощрения',[['docs','Оформляет объяснительные, приказы и беседы'],['rewards','Объявляет благодарности и премии']]],
  ['Данные',[['edit_staff','Добавляет и меняет сотрудников'],['edit_catalog','Меняет справочник нарушений'],['edit_settings','Меняет настройки, пороги и филиалы'],['all_branches','Видит все филиалы (без ограничения)']]],
  ['Доступ',[['users_staff','Управляет управляющими и «Просмотр»'],['users_admins','Управляет админами']]]];
 let perms={};
@@ -567,10 +635,10 @@ tick();setInterval(tick,15000);
 
 /* ---------- вкладки ---------- */
 const tabs=[...document.querySelectorAll('#tabs button')];
-const SECTIONS=['journal','totals','payroll','rating','violators','staff','catalog','access','history','backup'];
+const SECTIONS=['journal','totals','payroll','rewards','docs','rating','violators','staff','catalog','access','history','backup'];
 const tabCap=t=>t==='payroll'?'tab_totals':'tab_'+t;
 function applyTabs(){for(const b of tabs)if(b.dataset.t!=='journal')b.classList.toggle('hide',!can(tabCap(b.dataset.t)))}
-function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can(tabCap(t))))t='journal';if(t==='history')loadHistory();if(t==='backup')loadBackup();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators','backup','staff'].includes(t));if(t==='payroll')renderPayroll();try{history.replaceState(null,'','#'+t)}catch{}}
+function showTab(t){if(t==='settings')t='catalog';if(!SECTIONS.includes(t)||(t!=='journal'&&!can(tabCap(t))))t='journal';if(t==='history')loadHistory();if(t==='backup')loadBackup();if(t==='rating')loadRating();if(t==='violators')loadViolators();for(const b of tabs)b.setAttribute('aria-selected',b.dataset.t===t);for(const s of SECTIONS)$(s).classList.toggle('hide',s!==t);$('topFilters').classList.toggle('hide',['catalog','access','history','violators','backup','staff'].includes(t));if(t==='payroll')renderPayroll();if(t==='docs'||t==='rewards')loadDocs().then(()=>t==='docs'?renderDocs():renderRewards()).catch(e=>status(errText(e)));try{history.replaceState(null,'','#'+t)}catch{}}
 tabs.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
 
 /* ---------- вход по личному коду ---------- */
@@ -617,9 +685,16 @@ async function renderMe(){const box=$('me');box.classList.remove('hide');box.rep
           e.comment?h('div',{class:'sm',text:e.comment}):'',
           e.status==='annulled'?h('div',{class:'sm',text:'Аннулировано'+(e.annul_reason?': '+e.annul_reason:'')}):'',
           e.disputed&&e.status==='ok'?h('div',{class:'sm',text:'Вы оспорили: «'+(e.dispute_note||'')+'» — ждёт решения руководителя'}):'',
-          e.ack_at?h('div',{class:'sm',text:'✓ Вы ознакомились '+new Date(e.ack_at).toLocaleDateString('ru-RU')}):'',acts);return row})):h('p',{class:'muted',text:'В этом месяце нарушений нет. Так держать!'}))};
+          e.ack_at?h('div',{class:'sm',text:'✓ Вы ознакомились '+new Date(e.ack_at).toLocaleDateString('ru-RU')}):'',
+          e.explain_text?h('div',{class:'sm',style:'white-space:pre-wrap'},'Ваше объяснение ('+new Date(e.explain_at).toLocaleDateString('ru-RU')+'): '+e.explain_text):'',
+          e.status==='ok'&&e.explain_req_at&&!e.explain_text?(()=>{const ta=h('textarea',{placeholder:'Опишите причину нарушения своими словами',style:'width:100%;min-height:80px;margin-top:6px'});const box=h('div',{class:'banner warn',style:'margin-top:8px'},h('b',{text:'Руководитель просит письменное объяснение'+(e.explain_due?' до '+dmy(e.explain_due):'')+'.'}),ta,h('button',{class:'btn',type:'button',style:'margin-top:6px',text:'Отправить объяснительную',onclick:async ev=>{if(!ta.value.trim())return ta.focus();ev.target.disabled=true;const{error}=await sb.rpc('emp_explain',{t:PTOKEN,eid:e.id,txt:ta.value.trim()});if(error){ev.target.disabled=false;return}e.explain_text=ta.value.trim();e.explain_at=new Date().toISOString();draw()}}));return box})():'',acts);return row})):h('p',{class:'muted',text:'В этом месяце нарушений нет. Так держать!'}))};
   sel.addEventListener('change',()=>{cur=sel.value;draw()});
-  box.replaceChildren(h('div',{class:'card'},h('div',{style:'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end'},h('div',{},h('h2',{style:'margin:0',text:data.name}),h('span',{class:'muted',text:[data.position,data.branch].filter(Boolean).join(' · ')})),h('label',{},'Месяц',sel)),h('p',{class:'sub',style:'margin:8px 0 0',text:'Ваши нарушения и баллы. Нажмите «Ознакомлен», если согласны, или «Не согласен», чтобы оспорить — руководитель рассмотрит.'})),body);draw()}
+  const KIND={remark:'замечание',reprimand:'выговор',fine:'штраф',dismissal:'увольнение'},RK={thanks:'👏 Благодарность',bonus:'💰 Премия',best:'🏆 Лучший сотрудник месяца'};
+  const ordBox=h('div',{}),drawOrd=()=>ordBox.replaceChildren(...(data.orders||[]).map(o=>h('div',{class:'card',style:'padding:12px 14px;margin:8px 0'},h('div',{style:'display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap'},h('div',{},h('b',{text:'Приказ № '+o.num+' от '+dmy(o.date)}),' — '+KIND[o.kind]+(o.kind==='fine'?' '+money(+o.amount):'')),o.ack_at?h('span',{class:'sm',text:'✓ ознакомлен '+new Date(o.ack_at).toLocaleDateString('ru-RU')}):h('button',{class:'btn',type:'button',text:'✓ Ознакомлен с приказом',onclick:async ev=>{ev.target.disabled=true;await sb.rpc('emp_order_ack',{t:PTOKEN,oid:o.id});o.ack_at=new Date().toISOString();drawOrd()}})),o.reason?h('div',{class:'sm',text:o.reason}):'')));drawOrd();
+  const extra=[];
+  if((data.rewards||[]).length)extra.push(h('div',{class:'card'},h('h2',{text:'Ваши поощрения'}),...data.rewards.map(r=>h('div',{style:'padding:6px 0;border-top:1px solid var(--line)'},h('b',{text:dmy(r.date)+' · '+RK[r.kind]}),r.amount>0?' — '+money(+r.amount):'',r.text?h('div',{class:'sm',text:r.text}):''))));
+  if((data.orders||[]).length)extra.push(h('div',{class:'card'},h('h2',{text:'Приказы'}),h('p',{class:'sub',style:'margin:0',text:'Нажмите «Ознакомлен», когда прочитаете приказ.'}),ordBox));
+  box.replaceChildren(h('div',{class:'card'},h('div',{style:'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end'},h('div',{},h('h2',{style:'margin:0',text:data.name}),h('span',{class:'muted',text:[data.position,data.branch].filter(Boolean).join(' · ')})),h('label',{},'Месяц',sel)),h('p',{class:'sub',style:'margin:8px 0 0',text:'Ваши нарушения и баллы. Нажмите «Ознакомлен», если согласны, или «Не согласен», чтобы оспорить — руководитель рассмотрит.'})),body,...extra);draw()}
 let lastUid;
 if(PTOKEN){lastUid=null;renderMe()}else
 sb.auth.onAuthStateChange((ev,session)=>{const uid=session?.user?.id||null;if(uid===lastUid)return;lastUid=uid;setTimeout(()=>{session?enter(session):showLogin()},0)});
@@ -639,7 +714,7 @@ const maxDays=()=>Math.max(...[gcfg,...branches.map(b=>b.settings).filter(Boolea
 function monthRange(){const[y,m]=month.split('-').map(Number);return{from:month+'-01',next:m===12?(y+1)+'-01-01':y+'-'+pad(m+1)+'-01',end:iso(new Date(y,m,0))}}
 async function loadStatic(){const[a,b,c,d,e5]=await Promise.all([sb.from('settings').select('*').eq('id',1).maybeSingle(),sb.from('violations').select('*').order('sort').order('code'),sb.from('employees').select('*').order('name'),sb.from('branches').select('*').order('name'),sb.from('role_perms').select('*')]);
   perms={};for(const r of e5.data||[])perms[r.role]=r.caps||{};applyTabs();
-  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:1,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,max_fine:a.data.max_fine==null?1000000:+a.data.max_fine,code_rules:a.data.code_rules||{sequence:true},tg_chat_id:a.data.tg_chat_id,tg_mode:a.data.tg_mode||'any',bot_confirm:a.data.bot_confirm!==false,reports:a.data.reports||{weekly:true,monthly:true}};
+  if(a.data)gcfg={cap_pct:+a.data.cap_pct,scale:Array.isArray(a.data.scale)?a.data.scale:[],level_window:a.data.level_window||'month',level_days:+a.data.level_days||90,repeat:a.data.repeat||DEF_REPEAT,rating_k:1,fine_mode:a.data.fine_mode||'rate',rate:a.data.rate==null?10000:+a.data.rate,max_fine:a.data.max_fine==null?1000000:+a.data.max_fine,code_rules:a.data.code_rules||{sequence:true},tg_chat_id:a.data.tg_chat_id,attendance:a.data.attendance||null,tg_mode:a.data.tg_mode||'any',bot_confirm:a.data.bot_confirm!==false,reports:a.data.reports||{weekly:true,monthly:true}};
   catalog=sortCat((b.data||[]).map(v=>({...v,points:+v.points,weight:v.weight==null?+v.points:+v.weight})));emps=(c.data||[]).map(e=>({...e,salary:+e.salary}));branches=d.data||[];
   const allowed=myBrList().map(x=>x.id);if(limited()){if(!allowed.includes(curBranch))curBranch=allowed.length===1?allowed[0]:''}else if(curBranch&&!branches.some(x=>x.id===curBranch))curBranch=''}
 async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDays();if(md){const end=new Date(r.end+'T00:00:00');end.setDate(end.getDate()-md+1);const f=iso(end);if(f<from)from=f}
@@ -647,7 +722,7 @@ async function loadEntries(){const r=monthRange();let from=r.from;const md=maxDa
 async function loadAdjust(){const[{data},{data:l}]=await Promise.all([sb.from('fine_adjust').select('*').eq('month',month),sb.from('sanction_lift').select('*').eq('month',month)]);adjusts=(data||[]).map(a=>({...a,amount:+a.amount}));lifts=l||[]}
 async function loadUsers(){if(!isOwner())return;const{data}=await sb.from('app_users').select('*').order('created_at');users=data||[]}
 async function loadAll(){status('Загрузка…');try{await loadStatic();await Promise.all([loadEntries(),loadUsers(),loadAdjust()]);status('')}catch(e){status('Не удалось загрузить данные: '+(e.message||''))}renderAll()}
-async function refreshEntries(){rangeCache.clear();lastViolKey='';try{await Promise.all([loadEntries(),loadAdjust()])}catch{}renderJournal();renderTotals();if(!$('rating').classList.contains('hide'))loadRating();if(!$('violators').classList.contains('hide'))loadViolators()}
+async function refreshEntries(){rangeCache.clear();lastViolKey='';try{await Promise.all([loadEntries(),loadAdjust()])}catch{}renderJournal();renderTotals();if(!$('rating').classList.contains('hide'))loadRating();if(!$('violators').classList.contains('hide'))loadViolators();if(!$('docs').classList.contains('hide')||!$('rewards').classList.contains('hide')||!$('payroll').classList.contains('hide'))loadDocs().then(()=>{renderDocs();renderRewards();renderPayroll()}).catch(()=>{})}
 $('month').addEventListener('change',()=>{if(!$('month').value)return;month=$('month').value;refreshEntries()});
 $('branch').addEventListener('change',()=>{curBranch=$('branch').value;ls.set('branch',curBranch);renderAll();if(!$('rating').classList.contains('hide'))loadRating()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&myRole)loadAll()});
@@ -998,7 +1073,9 @@ function sanctionCell(x){if(!(x.hold>0))return h('span',{class:'muted',text:'—
 // ведомость удержаний для бухгалтерии: CSV, открывается в Excel
 // ---------- ведомость удержаний ----------
 function payrollData(){renderTotals._p=1;try{renderTotals()}finally{renderTotals._p=0}const all=$('pAll').checked;const by=new Map(totalsRows.map(x=>[x.id,x]));
-  let rows=totalsRows.filter(x=>all||x.hold>0).map(x=>({...x}));
+  let rows=totalsRows.filter(x=>all||x.hold>0||bonusOf(x.id)>0).map(x=>({...x}));
+  for(const id of new Set(rewardsM.filter(r=>r.amount>0).map(r=>r.emp_id)))if(!by.has(id)&&!all){const e=empById(id);if(e&&(!curBranch||e.branch_id===curBranch))rows.push({id,name:e.name,position:e.position,branch_id:e.branch_id,sal:e.salary,n:0,p:0,hold:0,adj:null})}
+  rows.forEach(x=>x.bonus=bonusOf(x.id));
   if(all)for(const e of visEmps())if(!by.has(e.id)&&(e.active||e.fired_on)&&workedIn(e,monthRange().from,monthRange().end))rows.push({id:e.id,name:e.name,position:e.position,branch_id:e.branch_id,sal:e.salary,n:0,p:0,hold:0,adj:null});
   const bn=id=>brName(id)||'Без филиала';
   rows.sort((a,b)=>bn(a.branch_id).localeCompare(bn(b.branch_id),'ru')||b.hold-a.hold||a.name.localeCompare(b.name,'ru'));
@@ -1006,22 +1083,22 @@ function payrollData(){renderTotals._p=1;try{renderTotals()}finally{renderTotals
   const sanc=x=>{if(!(x.hold>0))return'';const lf=lifts.find(l=>l.emp_id===x.id);return lf?'снято '+dmy(lf.lifted_at):'до '+dmy(sanctionEnd())+', без премии'};
   return{rows,bn,basis,sanc}}
 const workedIn=(e,from,to)=>(!e.hired_on||e.hired_on<=to)&&(!e.fired_on||e.fired_on>=from);
-function renderPayroll(){if($('payroll').classList.contains('hide'))return;const{rows,bn,basis,sanc}=payrollData();
+function renderPayroll(){if($('payroll').classList.contains('hide'))return;const{rows,bn,basis,sanc}=payrollData();const hasB=rows.some(x=>x.bonus>0);
   $('pTitle').textContent='Ведомость удержаний за '+monthName(month)+(curBranch?' · '+brName(curBranch):'');
   const tot=rows.reduce((s,x)=>s+x.hold,0),withHold=rows.filter(x=>x.hold>0);
   $('pKpi').replaceChildren(h('div',{class:'kpi bad'},h('span',{text:'К удержанию всего'}),h('b',{text:money(tot)})),h('div',{class:'kpi'},h('span',{text:'Сотрудников с удержанием'}),h('b',{text:String(withHold.length)})),h('div',{class:'kpi'},h('span',{text:'Филиалов'}),h('b',{text:String(new Set(withHold.map(x=>x.branch_id||'-')).size)})));
   if(!rows.length){$('pTable').replaceChildren(h('p',{class:'muted',text:'За '+monthName(month)+' удержаний нет. Поставьте «Все сотрудники», чтобы распечатать список для подписи.'}));return}
   const multi=new Set(rows.map(x=>x.branch_id||'-')).size>1;const trs=[];let i=0,cur=null,sub=0,subN=0;
-  const flush=()=>{if(multi&&cur!==null)trs.push(h('tr',{class:'brsub'},h('td'),h('td',{text:'Итого по филиалу «'+bn(cur==='-'?null:cur)+'» ('+subN+')'}),h('td'),h('td'),h('td'),h('td'),h('td',{class:'n',text:money(sub)}),h('td'),h('td'),h('td')))};
-  for(const x of rows){const b=x.branch_id||'-';if(b!==cur){flush();cur=b;sub=0;subN=0;if(multi)trs.push(h('tr',{class:'brhead'},h('td',{colspan:'10',text:bn(x.branch_id)})))}
+  const flush=()=>{if(multi&&cur!==null)trs.push(h('tr',{class:'brsub'},h('td'),h('td',{text:'Итого по филиалу «'+bn(cur==='-'?null:cur)+'» ('+subN+')'}),h('td'),h('td'),h('td'),h('td'),h('td',{class:'n',text:money(sub)}),...(hasB?[h('td')]:[]),h('td'),h('td'),h('td')))};
+  for(const x of rows){const b=x.branch_id||'-';if(b!==cur){flush();cur=b;sub=0;subN=0;if(multi)trs.push(h('tr',{class:'brhead'},h('td',{colspan:hasB?'11':'10',text:bn(x.branch_id)})))}
     sub+=x.hold;subN++;i++;
-    trs.push(h('tr',{},h('td',{class:'n',text:String(i)}),h('td',{},h('b',{text:x.name})),h('td',{text:x.position||''}),h('td',{class:'n',text:x.sal?money(x.sal):'—'}),h('td',{class:'n',text:x.n?String(x.n):'—'}),h('td',{class:'n',text:x.p?num(x.p):'—'}),h('td',{class:'n'},h('b',{text:x.hold?money(x.hold):'—'})),h('td',{},h('span',{class:'sm',text:basis(x)})),h('td',{},h('span',{class:'sm',text:sanc(x)})),h('td',{style:'min-width:110px'})))}
+    trs.push(h('tr',{},h('td',{class:'n',text:String(i)}),h('td',{},h('b',{text:x.name})),h('td',{text:x.position||''}),h('td',{class:'n',text:x.sal?money(x.sal):'—'}),h('td',{class:'n',text:x.n?String(x.n):'—'}),h('td',{class:'n',text:x.p?num(x.p):'—'}),h('td',{class:'n'},h('b',{text:x.hold?money(x.hold):'—'})),...(hasB?[h('td',{class:'n',text:x.bonus?money(x.bonus):'—'})]:[]),h('td',{},h('span',{class:'sm',text:basis(x)})),h('td',{},h('span',{class:'sm',text:sanc(x)})),h('td',{style:'min-width:110px'})))}
   flush();
-  trs.push(h('tr',{class:'tot'},h('td'),h('td',{text:'Итого ('+rows.length+')'}),h('td'),h('td'),h('td',{class:'n',text:String(rows.reduce((s,x)=>s+x.n,0))}),h('td',{class:'n',text:num(rows.reduce((s,x)=>s+x.p,0))}),h('td',{class:'n',text:money(tot)}),h('td'),h('td'),h('td')));
-  $('pTable').replaceChildren(tbl(['№','ФИО','Должность','Зарплата','Нарушений','Баллов','К удержанию','Основание','Взыскание','Подпись'],trs,[0,3,4,5,6]))}
-function downloadPayroll(){const{rows,bn,basis,sanc}=payrollData();if(!rows.length){msg('tCopyMsg','Удержаний за месяц нет.');return}
-  const data=rows.map((x,i)=>({'№':i+1,'ФИО':x.name,'Должность':x.position||'','Филиал':bn(x.branch_id),'Зарплата, сум':+x.sal||0,'Нарушений':x.n,'Баллов':+x.p,'К удержанию, сум':Math.round(x.hold),'Основание':basis(x),'Взыскание':sanc(x),'Подпись':''}));
-  data.push({'№':'','ФИО':'Итого','Должность':'','Филиал':'','Зарплата, сум':'','Нарушений':rows.reduce((s,x)=>s+x.n,0),'Баллов':rows.reduce((s,x)=>s+x.p,0),'К удержанию, сум':Math.round(rows.reduce((s,x)=>s+x.hold,0)),'Основание':'','Взыскание':'','Подпись':''});
+  trs.push(h('tr',{class:'tot'},h('td'),h('td',{text:'Итого ('+rows.length+')'}),h('td'),h('td'),h('td',{class:'n',text:String(rows.reduce((s,x)=>s+x.n,0))}),h('td',{class:'n',text:num(rows.reduce((s,x)=>s+x.p,0))}),h('td',{class:'n',text:money(tot)}),...(hasB?[h('td',{class:'n',text:money(rows.reduce((s,x)=>s+(x.bonus||0),0))})]:[]),h('td'),h('td'),h('td')));
+  $('pTable').replaceChildren(tbl(['№','ФИО','Должность','Зарплата','Нарушений','Баллов','К удержанию',...(hasB?['Премия']:[]),'Основание','Взыскание','Подпись'],trs,hasB?[0,3,4,5,6,7]:[0,3,4,5,6]))}
+async function downloadPayroll(){try{await loadDocs()}catch{}const{rows,bn,basis,sanc}=payrollData();if(!rows.length){msg('tCopyMsg','Удержаний за месяц нет.');return}
+  const data=rows.map((x,i)=>({'№':i+1,'ФИО':x.name,'Должность':x.position||'','Филиал':bn(x.branch_id),'Зарплата, сум':+x.sal||0,'Нарушений':x.n,'Баллов':+x.p,'К удержанию, сум':Math.round(x.hold),'Премия, сум':Math.round(x.bonus||0),'Основание':basis(x),'Взыскание':sanc(x),'Подпись':''}));
+  data.push({'№':'','ФИО':'Итого','Должность':'','Филиал':'','Зарплата, сум':'','Нарушений':rows.reduce((s,x)=>s+x.n,0),'Баллов':rows.reduce((s,x)=>s+x.p,0),'К удержанию, сум':Math.round(rows.reduce((s,x)=>s+x.hold,0)),'Премия, сум':Math.round(rows.reduce((s,x)=>s+(x.bonus||0),0)),'Основание':'','Взыскание':'','Подпись':''});
   bkDownload('Ведомость удержаний '+month+(curBranch?' '+brName(curBranch):'')+'.xlsx',makeXlsx([['Ведомость',data]]));if($('tCopyMsg'))$('tCopyMsg').textContent='Ведомость скачана.'}
 $('pXlsx').addEventListener('click',downloadPayroll);$('pPrint').addEventListener('click',()=>window.print());$('pAll').addEventListener('change',renderPayroll);
 function holdCell(x){const box=h('div',{});
@@ -1562,7 +1639,7 @@ function makeXlsx(sheets){const files=[],ws=[];
     ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2B3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']);
   return zipStore(files)}
 /* ---------- резервные копии ---------- */
-const BK_TABLES=[['entries','Записи'],['employees','Сотрудники'],['branches','Филиалы'],['violations','Справочник'],['fine_adjust','Ручные штрафы'],['sanction_lift','Снятые взыскания']];
+const BK_TABLES=[['entries','Записи'],['employees','Сотрудники'],['branches','Филиалы'],['violations','Справочник'],['fine_adjust','Ручные штрафы'],['sanction_lift','Снятые взыскания'],['orders','Приказы'],['coaching','Беседы'],['rewards','Поощрения']];
 const bkStamp=d=>{const x=d?new Date(d):new Date();return iso(x)+'_'+pad(x.getHours())+'-'+pad(x.getMinutes())};
 function bkDownload(name,blob){const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function bkSnapshot(){const{data,error}=await sb.rpc('backup_snapshot');if(error)throw error;return data}
@@ -1575,6 +1652,9 @@ function bkSheets(d){const brN=id=>(d.branches||[]).find(b=>b.id===id)?.name||''
   ['Справочник',(d.violations||[]).map(v=>({'Код':v.code,'Нарушение':v.name,'Раздел':v.section||'','Баллы':+v.points,'Вес в рейтинге':v.weight!=null?+v.weight:'','Порядок':+v.sort||0}))],
   ['Ручные штрафы',(d.fine_adjust||[]).map(a=>({'Месяц':a.month,'Сотрудник':empN(a.emp_id),'Сумма':+a.amount,'Примечание':a.note||''}))],
   ['Снятые взыскания',(d.sanction_lift||[]).map(a=>({'Месяц':a.month,'Сотрудник':empN(a.emp_id),'Снято':dt(a.lifted_at),'Причина':a.note||'','Кто снял':a.by_name||''}))],
+  ['Приказы',(d.orders||[]).map(o=>({'№':o.num,'Год':o.year,'Дата':dt(o.date),'Сотрудник':o.emp_name,'Филиал':brN(o.branch_id),'Взыскание':({remark:'замечание',reprimand:'выговор',fine:'штраф',dismissal:'увольнение'})[o.kind]||o.kind,'Сумма':+o.amount||0,'Основание':o.basis||'','Ознакомлен':tm(o.ack_at),'Отменён':o.cancelled_at?tm(o.cancelled_at)+' '+(o.cancel_note||''):''}))],
+  ['Беседы',(d.coaching||[]).map(c=>({'Дата':dt(c.held_on),'Сотрудник':empN(c.emp_id),'Тема':c.topic||'','Договорились':c.agreement,'Проверка':dt(c.check_on),'Результат':c.result==='improved'?'исправился':c.result==='not_improved'?'не исправился':'','Кто':c.by_name||''}))],
+  ['Поощрения',(d.rewards||[]).map(r=>({'Дата':dt(r.date),'Сотрудник':empN(r.emp_id),'Филиал':brN(r.branch_id),'Вид':({thanks:'благодарность',bonus:'премия',best:'лучший сотрудник месяца'})[r.kind]||r.kind,'За что':r.text||'','Премия':+r.amount||0,'Кто':r.by_name||''}))],
   ['Доступ',(d.app_users||[]).map(u=>({'Имя':u.display_name||'','Почта / вход':u.login_type==='code'?'по коду':u.email,'Роль':ROLES[u.role]||u.role,'Активен':u.active?'да':'нет'}))]]}
 async function bkXlsxBlob(d){return makeXlsx(bkSheets(d))}
 const bkJsonBlob=d=>new Blob([JSON.stringify(d)],{type:'application/json'});
@@ -1649,7 +1729,242 @@ function renderHistory(){const qq=$('hSearch').value.trim().toLowerCase();const 
       h('td',{text:r.actor_name||(r.actor_email&&!r.actor_email.endsWith(CODE_DOMAIN)?r.actor_email:'')||'система'}),h('td',{},h('span',{class:'pill',text:TBL[r.tbl]||r.tbl})),h('td',{},h('span',{class:'ctl '+(r.action==='delete'?'bad':r.action==='insert'?'own':'warn'),style:'margin:0',text:d.a})),h('td',{text:d.t}))})))}
 ['hFrom','hTo','hTbl'].forEach(i=>$(i).addEventListener('change',loadHistory));$('hSearch').addEventListener('input',renderHistory);
 
-function renderAll(){renderBranchSelect();renderEmpSelect();renderViolList();updPreview();renderJournal();renderTotals();renderStaff();renderCatalog();renderSettings();renderBranches();renderAccess()}
+/* ================= Документы, поощрения, табель ================= */
+let orders=[],coachings=[],rewardsM=[];
+const ORDER_KIND={remark:'замечание',reprimand:'выговор',fine:'штраф',dismissal:'увольнение'};
+const ORDER_KIND_GEN={remark:'замечания',reprimand:'выговора',fine:'штрафа',dismissal:'увольнения'};
+const REWARD_KIND={thanks:'Благодарность',bonus:'Премия',best:'Лучший сотрудник месяца'};
+const docEsc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function addWorkDays(d,n){let x=d;while(n>0){x=addDays(x,1);const w=new Date(x+'T00:00:00').getDay();if(w!==0&&w!==6)n--}return x}
+async function loadDocs(){const r=monthRange();
+  const[a,b,c]=await Promise.all([
+    sb.from('orders').select('*').or('month.eq.'+month+',and(date.gte.'+r.from+',date.lte.'+r.end+')').order('year').order('num'),
+    sb.from('coaching').select('*').or('closed_at.is.null,held_on.gte.'+addDays(today(),-180)).order('held_on',{ascending:false}),
+    sb.from('rewards').select('*').gte('date',r.from).lte('date',r.end).order('date',{ascending:false})]);
+  orders=a.data||[];coachings=b.data||[];rewardsM=(c.data||[]).map(x=>({...x,amount:+x.amount||0}))}
+const bonusOf=id=>rewardsM.filter(x=>x.emp_id===id).reduce((s,x)=>s+(+x.amount||0),0);
+
+// печать документа: отдельная страница A4 во встроенном фрейме, без всплывающих окон
+function printDoc(title,body){const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(f);
+  const d=f.contentDocument;d.open();d.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>'+docEsc(title)+'</title><style>@page{size:A4;margin:20mm 18mm}body{font:12.5pt/1.5 "Times New Roman",Times,serif;color:#000}h1{font-size:14pt;text-align:center;margin:18px 0 4px;text-transform:uppercase;letter-spacing:.5px}h2{font-size:12.5pt;text-align:center;font-weight:normal;margin:0 0 18px}.org{text-align:center;font-weight:bold;font-size:13pt}.r{text-align:right}.to{margin-left:55%;margin-bottom:18px}.sig{display:flex;justify-content:space-between;gap:20px;margin-top:26px}.line{display:inline-block;min-width:170px;border-bottom:1px solid #000;height:1.1em}.lines div{border-bottom:1px solid #000;height:1.6em}ol{padding-left:22px}table{border-collapse:collapse;width:100%;font-size:11pt}td,th{border:1px solid #000;padding:3px 6px;text-align:left}.pb{page-break-after:always}</style></head><body>'+body+'</body></html>');d.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}finally{setTimeout(()=>f.remove(),60000)}},250)}
+const docHead=()=>'<div class="org">The MART</div>';
+const empLine=e=>docEsc(e.emp_name||e.name)+(e.position?', '+docEsc(e.position):'')+(e.branch_id?', филиал «'+docEsc(brName(e.branch_id))+'»':'');
+const violTxt=e=>e.code+' «'+e.name+'»'+(e.qty>1?' ×'+e.qty:'')+' от '+dmy(e.date);
+function docRequest(e){return docHead()+'<h1>Требование</h1><h2>о предоставлении письменного объяснения</h2><div class="to">Работнику: '+empLine(e)+'</div>'+
+  '<p>В связи с нарушением трудовой дисциплины — '+docEsc(violTxt(e))+(e.comment?' ('+docEsc(e.comment)+')':'')+' — прошу в течение двух рабочих дней, до <b>'+dmy(e.explain_due||addWorkDays(today(),2))+'</b>, предоставить письменное объяснение причин нарушения.</p>'+
+  '<p>Если объяснение не будет предоставлено в указанный срок, будет составлен акт, и это не препятствует применению дисциплинарного взыскания.</p>'+
+  '<div class="sig"><span>Руководитель: <span class="line"></span></span><span>Дата: '+dmy(today())+'</span></div><div class="sig"><span>Требование получил(а): <span class="line"></span></span><span>Дата: <span class="line" style="min-width:110px"></span></span></div>'}
+function docExplain(e){const txt=e.explain_text?'<p>'+docEsc(e.explain_text).replace(/\n/g,'<br>')+'</p>':'<div class="lines">'+'<div></div>'.repeat(10)+'</div>';
+  return docHead()+'<div class="to">Руководителю The MART<br>от '+empLine(e)+'</div><h1>Объяснительная записка</h1><p>По факту нарушения — '+docEsc(violTxt(e))+' — поясняю следующее:</p>'+txt+
+  '<div class="sig"><span>Дата: '+(e.explain_at?new Date(e.explain_at).toLocaleDateString('ru-RU'):'<span class="line" style="min-width:110px"></span>')+'</span><span>Подпись: <span class="line"></span></span></div>'+(e.explain_at?'<p style="font-size:10pt;color:#444">Объяснение подано через личную страницу сотрудника '+new Date(e.explain_at).toLocaleString('ru-RU')+'.</p>':'')}
+function docRefuse(e){return docHead()+'<h1>Акт</h1><h2>о непредоставлении письменного объяснения</h2><p class="r">'+dmy(today())+'</p>'+
+  '<p>Мы, нижеподписавшиеся, составили настоящий акт о том, что '+(e.explain_req_at?new Date(e.explain_req_at).toLocaleDateString('ru-RU'):'<span class="line" style="min-width:90px"></span>')+' работнику '+empLine(e)+' было предложено дать письменное объяснение по факту нарушения — '+docEsc(violTxt(e))+'.</p>'+
+  '<p>По истечении двух рабочих дней письменное объяснение работником не предоставлено (работник отказался дать объяснение).</p>'+
+  '<div class="sig"><span>1. <span class="line"></span> / <span class="line" style="min-width:120px"></span></span></div><div class="sig"><span>2. <span class="line"></span> / <span class="line" style="min-width:120px"></span></span></div><div class="sig"><span>3. <span class="line"></span> / <span class="line" style="min-width:120px"></span></span></div>'+
+  '<p style="margin-top:22px">С актом ознакомлен(а): <span class="line"></span> Дата: <span class="line" style="min-width:110px"></span></p>'}
+function docOrder(o){const ents=allEntries.filter(e=>(o.entry_ids||[]).includes(e.id));const emp=empById(o.emp_id)||{};
+  const what=o.kind==='fine'?'штрафа в размере <b>'+money(o.amount)+'</b>':ORDER_KIND_GEN[o.kind];
+  return docHead()+'<h1>Приказ № '+o.num+'</h1><h2>от '+dmy(o.date)+'<br>о применении дисциплинарного взыскания</h2>'+
+  '<p>В связи с нарушением трудовой дисциплины работником '+docEsc(o.emp_name||emp.name)+(o.position||emp.position?', '+docEsc(o.position||emp.position):'')+(o.branch_id?', филиал «'+docEsc(brName(o.branch_id))+'»':'')+':</p>'+
+  (ents.length?'<table><tr><th>Дата</th><th>Код</th><th>Нарушение</th><th>Баллы</th></tr>'+ents.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>'<tr><td>'+dmy(e.date)+'</td><td>'+docEsc(e.code)+'</td><td>'+docEsc(e.name)+(e.qty>1?' ×'+e.qty:'')+'</td><td>'+num(e.total)+'</td></tr>').join('')+'</table>':'')+
+  (o.reason?'<p>'+docEsc(o.reason).replace(/\n/g,'<br>')+'</p>':'')+
+  '<p>руководствуясь Трудовым кодексом Республики Узбекистан и правилами внутреннего трудового распорядка,</p><p><b>ПРИКАЗЫВАЮ:</b></p><ol>'+
+  '<li>Применить к '+docEsc(o.emp_name||emp.name)+' дисциплинарное взыскание в виде '+what+'.</li>'+
+  (o.kind==='fine'?'<li>Бухгалтерии удержать указанную сумму из заработной платы за '+docEsc(o.month?monthName(o.month):'текущий месяц')+' в пределах, установленных законом.</li>':'')+
+  (o.kind!=='dismissal'?'<li>В течение срока действия взыскания (один год) премии работнику не начисляются, если взыскание не будет снято досрочно.</li>':'')+
+  '<li>Ознакомить работника с настоящим приказом под подпись в течение трёх рабочих дней.</li></ol>'+
+  '<p>Основание: '+docEsc(o.basis||'служебная запись о нарушении')+'.</p>'+
+  '<div class="sig"><span>Директор: <span class="line"></span></span><span>/ <span class="line" style="min-width:140px"></span></span></div>'+
+  '<div class="sig"><span>С приказом ознакомлен(а): <span class="line"></span></span><span>Дата: '+(o.ack_at?new Date(o.ack_at).toLocaleDateString('ru-RU')+' (через личную страницу)':'<span class="line" style="min-width:110px"></span>')+'</span></div>'}
+
+async function explainAct(e,act,extra={},btn){if(btn)btn.disabled=true;const{error}=await sb.rpc('explain_set',{eid:e.id,act,due:extra.due||null,txt:extra.txt||null});if(btn)btn.disabled=false;
+  if(error){msg('dMsg',errText(error),'bad');return false}await refreshEntries();renderDocs();return true}
+function explainState(e){if(e.explain_text)return h('span',{class:'ctl own',text:'получена '+new Date(e.explain_at).toLocaleDateString('ru-RU')});
+  if(e.explain_refused_at)return h('span',{class:'ctl bad',text:'акт об отказе '+new Date(e.explain_refused_at).toLocaleDateString('ru-RU')});
+  if(e.explain_req_at){const late=e.explain_due&&e.explain_due<today();return h('span',{class:'ctl'+(late?' warn':''),text:'запрошена, срок до '+dmy(e.explain_due)+(late?' — истёк':'')})}
+  return h('span',{class:'muted',text:'не запрашивалась'})}
+
+function renderDocs(){if($('docs').classList.contains('hide'))return;const ed=can('docs');renderTotals._p=1;try{renderTotals()}finally{renderTotals._p=0}
+  $('dTitle').textContent='Документы за '+monthName(month)+(curBranch?' · '+brName(curBranch):'');
+  // --- объяснительные ---
+  const holdIds=new Set(totalsRows.filter(x=>x.hold>0).map(x=>x.id));const flt=$('dFlt').value;
+  const ents=monthEntries().filter(e=>flt==='all'||(flt==='need'?(holdIds.has(e.emp_id)||byCode(e.code)?.severe)&&!e.explain_text&&!e.explain_refused_at:flt==='wait'?e.explain_req_at&&!e.explain_text&&!e.explain_refused_at:holdIds.has(e.emp_id)||byCode(e.code)?.severe)).sort((a,b)=>a.emp_name.localeCompare(b.emp_name,'ru')||a.date.localeCompare(b.date));
+  $('dExplain').replaceChildren(ents.length?tbl(['Дата','Сотрудник','Нарушение','Объяснительная',''],ents.map(e=>{const cell=h('td',{});const btns=[];
+    btns.push(h('button',{class:'mini',type:'button',text:'🖨 Требование',title:'Напечатать требование дать объяснение (2 рабочих дня)',onclick:()=>printDoc('Требование — '+e.emp_name,docRequest(e))}));
+    if(ed&&!e.explain_req_at&&!e.explain_text)btns.push(h('button',{class:'mini',type:'button',text:'Запросить',title:'Отметить, что объяснение запрошено; срок — 2 рабочих дня. Сотрудник увидит запрос на своей странице и сможет ответить там.',onclick:ev=>explainAct(e,'request',{due:addWorkDays(today(),2)},ev.target)}));
+    if(ed&&!e.explain_text)btns.push(h('button',{class:'mini',type:'button',text:'Внести текст',title:'Сотрудник написал на бумаге — перепишите текст сюда',onclick:()=>{const ta=h('textarea',{placeholder:'Текст объяснительной',style:'width:100%;min-height:70px'});cell.replaceChildren(ta,h('div',{style:'display:flex;gap:6px;margin-top:6px'},h('button',{class:'mini',type:'button',text:'Сохранить',onclick:ev=>{if(!ta.value.trim())return ta.focus();explainAct(e,'text',{txt:ta.value},ev.target)}}),h('button',{class:'mini',type:'button',text:'Отмена',onclick:renderDocs})));ta.focus()}}));
+    btns.push(h('button',{class:'mini',type:'button',text:'🖨 Объяснительная',title:e.explain_text?'Напечатать с текстом сотрудника':'Напечатать бланк',onclick:()=>printDoc('Объяснительная — '+e.emp_name,docExplain(e))}));
+    if(ed&&e.explain_req_at&&!e.explain_text&&!e.explain_refused_at)btns.push(h('button',{class:'mini',type:'button',text:'Отказ — акт',title:'Объяснение не дано за 2 рабочих дня — составить акт',onclick:ev=>explainAct(e,'refused',{},ev.target)}));
+    if(e.explain_refused_at)btns.push(h('button',{class:'mini',type:'button',text:'🖨 Акт',onclick:()=>printDoc('Акт — '+e.emp_name,docRefuse(e))}));
+    if(ed&&(e.explain_req_at||e.explain_text||e.explain_refused_at))btns.push(delBtn(b=>explainAct(e,'clear',{},b),'Сбросить'));
+    cell.replaceChildren(h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},...btns));
+    return h('tr',{},h('td',{text:dm(e.date)}),h('td',{},h('b',{text:e.emp_name}),h('span',{class:'sm',text:e.position||''})),h('td',{},h('span',{class:'mono',text:e.code}),' '+e.name),h('td',{},explainState(e),e.explain_text?h('div',{class:'sm',style:'max-width:320px;white-space:pre-wrap',text:e.explain_text}):''),cell)})):h('p',{class:'muted',text:flt==='need'?'Всё оформлено — нет нарушений, по которым нужна объяснительная.':'Записей нет.'}));
+  // --- приказы ---
+  const ordM=orders.filter(o=>o.month===month||(o.date>=monthRange().from&&o.date<=monthRange().end)).filter(o=>!curBranch||o.branch_id===curBranch);
+  const hasOrder=id=>ordM.some(o=>o.emp_id===id&&!o.cancelled_at);
+  const need=totalsRows.filter(x=>x.hold>0&&!hasOrder(x.id));
+  $('dNeed').replaceChildren(need.length&&ed?h('div',{class:'banner',style:'margin-bottom:10px'},'Нужно оформить приказ: ',h('b',{text:String(need.length)}),' сотр. с удержанием за '+monthName(month)+'. ',...need.slice(0,30).map(x=>h('button',{class:'mini',type:'button',style:'margin:3px 4px 0 0',text:x.name,onclick:()=>orderForm(x)}))):'');
+  $('dOrders').replaceChildren(ordM.length?tbl(['№','Дата','Сотрудник','Взыскание','Основание','Ознакомлен',''],ordM.map(o=>h('tr',{class:o.cancelled_at?'off':''},h('td',{class:'n',text:String(o.num)}),h('td',{text:dmy(o.date)}),h('td',{},h('b',{text:o.emp_name}),h('span',{class:'sm',text:[o.position,o.branch_id?brName(o.branch_id):''].filter(Boolean).join(' · ')})),
+    h('td',{},ORDER_KIND[o.kind]+(o.kind==='fine'?' '+money(o.amount):''),o.cancelled_at?h('span',{class:'ctl bad',text:'отменён'+(o.cancel_note?': '+o.cancel_note:'')}):''),h('td',{},h('span',{class:'sm',text:o.basis||''})),h('td',{text:o.ack_at?new Date(o.ack_at).toLocaleDateString('ru-RU'):'—'}),
+    h('td',{},h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},h('button',{class:'mini',type:'button',text:'🖨 Печать',onclick:()=>printDoc('Приказ № '+o.num,docOrder(o))}),
+      ed&&!o.cancelled_at?h('button',{class:'mini',type:'button',text:'Отменить',onclick:ev=>{const td=ev.target.closest('td');const i=h('input',{placeholder:'Причина отмены'});td.replaceChildren(i,h('button',{class:'mini',type:'button',text:'Отменить приказ',onclick:async b=>{if(!i.value.trim())return i.focus();const{error}=await sb.from('orders').update({cancelled_at:new Date().toISOString(),cancel_note:i.value.trim()}).eq('id',o.id);if(error)return msg('dMsg',errText(error),'bad');await loadDocs();renderDocs()}}));i.focus()}}):'',
+      ed&&can('del_any')?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('orders').delete().eq('id',o.id);if(error){b.disabled=false;return msg('dMsg',errText(error),'bad')}await loadDocs();renderDocs()}):'')))),[0]):h('p',{class:'muted',text:'Приказов за этот месяц нет.'}));
+  renderCoaching()}
+
+function orderForm(x){const box=$('dOrderForm');const ents=monthEntries().filter(e=>e.emp_id===x.id);
+  const expl=ents.filter(e=>e.explain_text),ref=ents.filter(e=>e.explain_refused_at),req=ents.filter(e=>e.explain_req_at);
+  const basis=[expl.length?'объяснительная от '+new Date(expl[0].explain_at).toLocaleDateString('ru-RU'):'',ref.length?'акт о непредоставлении объяснения от '+new Date(ref[0].explain_refused_at).toLocaleDateString('ru-RU'):'','записи о нарушениях в журнале'].filter(Boolean).join('; ');
+  const kind=h('select',{},Object.entries(ORDER_KIND).map(([k,t])=>h('option',{value:k,text:t[0].toUpperCase()+t.slice(1),selected:k==='fine'})));
+  const amt=h('input',{type:'number',min:'0',step:'1000',value:String(Math.round(x.hold||0))});
+  const date=h('input',{type:'date',value:today(),max:today()});
+  const reason=h('textarea',{style:'width:100%;min-height:54px',placeholder:'Дополнительно (необязательно)'});
+  const bas=h('input',{value:basis});
+  kind.addEventListener('change',()=>{amt.disabled=kind.value!=='fine'});
+  const warn=!expl.length&&!ref.length?h('div',{class:'banner warn',style:'margin-bottom:8px',text:req.length?'Объяснение запрошено, но ещё не получено. По закону взыскание применяют после объяснения или акта об отказе (через 2 рабочих дня).':'Объяснение у сотрудника ещё не запрашивали. По закону до приказа нужно запросить письменное объяснение (2 рабочих дня) — вкладка выше «Объяснительные».'}):'';
+  box.replaceChildren(h('div',{class:'tedit'},h('h3',{style:'margin:0 0 8px;font-size:14px',text:'Приказ: '+x.name+' — '+ents.length+' наруш., '+num(x.p)+' б.'}),warn,
+    h('div',{class:'frow'},h('label',{},'Вид взыскания',kind),h('label',{},'Сумма штрафа, сум',amt),h('label',{},'Дата приказа',date),h('label',{style:'grid-column:span 2'},'Основание',bas)),h('label',{style:'display:block;margin-top:8px'},'Текст',reason),
+    h('div',{style:'display:flex;gap:8px;margin-top:8px'},h('button',{class:'btn',type:'button',text:'Сохранить приказ',onclick:async ev=>{ev.target.disabled=true;const emp=empById(x.id)||{};
+      const row={emp_id:x.id,emp_name:x.name,position:x.position||emp.position||'',branch_id:x.branch_id||null,kind:kind.value,amount:kind.value==='fine'?Math.max(0,Math.round(+amt.value||0)):0,month,date:date.value||today(),year:+(date.value||today()).slice(0,4),entry_ids:ents.map(e=>e.id),reason:reason.value.trim(),basis:bas.value.trim(),by_name:byMe()};
+      const{data,error}=await sb.from('orders').insert(row).select().single();ev.target.disabled=false;if(error)return msg('dMsg',errText(error),'bad');
+      box.replaceChildren();await loadDocs();renderDocs();msg('dMsg','Приказ № '+data.num+' сохранён.','ok');printDoc('Приказ № '+data.num,docOrder(data))}}),h('button',{class:'ghost',type:'button',text:'Отмена',onclick:()=>box.replaceChildren()}))));
+  box.scrollIntoView({behavior:'smooth',block:'nearest'})}
+
+// --- беседы и планы исправления ---
+function renderCoaching(){const ed=can('docs');const t=today();
+  const list=coachings.filter(c=>!curBranch||c.branch_id===curBranch).filter(c=>$('cShow').value==='all'||!c.closed_at);
+  const since=c=>allEntries.filter(e=>OK(e)&&e.emp_id===c.emp_id&&e.date>c.held_on).length;
+  const open=list.filter(c=>!c.closed_at),due=open.filter(c=>c.check_on<=t);
+  $('cDue').replaceChildren(due.length?h('div',{class:'banner warn',style:'margin-bottom:8px',text:'Пора проверить результат: '+due.length+' — '+due.map(c=>(empById(c.emp_id)||{}).name||'').join(', ')}):'');
+  // кандидаты: уровень «беседа» и выше без открытого плана
+  const cand=totalsRows.filter(x=>x.lv&&x.lvi>=1&&!coachings.some(c=>c.emp_id===x.id&&!c.closed_at));
+  $('cCand').replaceChildren(cand.length&&ed?h('div',{class:'sub',style:'margin:0 0 8px'},'Дошли до уровня беседы, но беседы ещё нет: ',...cand.map(x=>h('button',{class:'mini',type:'button',style:'margin:3px 4px 0 0',text:x.name,onclick:()=>{$('cEmp').value=x.id;$('cTopic').value=x.items.map(e=>e.code+' '+e.name).filter((v,i,a)=>a.indexOf(v)===i).join(', ');$('cAgree').focus()}}))):'');
+  $('cForm').classList.toggle('hide',!ed);
+  $('cList').replaceChildren(list.length?tbl(['Сотрудник','Беседа','Договорились','Проверка','Результат'],list.map(c=>{const e=empById(c.emp_id)||{};const n=since(c);const cell=h('td',{});
+    if(c.closed_at)cell.replaceChildren(h('span',{class:'ctl '+(c.result==='improved'?'own':'bad'),text:c.result==='improved'?'исправился':'не исправился'}),c.result_note?h('span',{class:'sm',text:c.result_note}):'');
+    else if(ed){const note=h('input',{placeholder:'Комментарий (необязательно)',style:'min-width:160px'});
+      const close=async(res,b)=>{b.disabled=true;const{error}=await sb.from('coaching').update({result:res,result_note:note.value.trim()||null,closed_at:new Date().toISOString()}).eq('id',c.id);if(error){b.disabled=false;return msg('cMsg',errText(error),'bad')}await loadDocs();renderCoaching()};
+      cell.replaceChildren(h('div',{class:'sm',text:n?'после беседы нарушений: '+n:'после беседы нарушений нет'}),h('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px'},note,h('button',{class:'mini',type:'button',text:'✓ Исправился',onclick:ev=>close('improved',ev.target)}),h('button',{class:'mini',type:'button',text:'Не исправился',onclick:ev=>close('not_improved',ev.target)}),delBtn(async b=>{const{error}=await sb.from('coaching').delete().eq('id',c.id);if(error)return msg('cMsg',errText(error),'bad');await loadDocs();renderCoaching()})))}
+    else cell.replaceChildren(h('span',{class:'muted',text:'идёт'}));
+    return h('tr',{class:!c.closed_at&&c.check_on<=t?'lv2':''},h('td',{},h('b',{text:e.name||'—'}),h('span',{class:'sm',text:[e.position,e.branch_id?brName(e.branch_id):''].filter(Boolean).join(' · ')})),h('td',{},dmy(c.held_on),h('span',{class:'sm',text:[c.topic,c.by_name].filter(Boolean).join(' · ')})),h('td',{},h('span',{style:'white-space:pre-wrap',text:c.agreement})),h('td',{text:dmy(c.check_on)}),cell)})):h('p',{class:'muted',text:'Бесед пока нет.'}))}
+$('cForm').addEventListener('submit',async ev=>{ev.preventDefault();const emp=empById($('cEmp').value);if(!emp)return msg('cMsg','Выберите сотрудника.');if(!$('cAgree').value.trim())return msg('cMsg','Напишите, о чём договорились.');
+  const b=ev.submitter;b.disabled=true;const{error}=await sb.from('coaching').insert({emp_id:emp.id,branch_id:emp.branch_id||null,held_on:$('cDate').value||today(),topic:$('cTopic').value.trim()||null,agreement:$('cAgree').value.trim(),check_on:$('cCheck').value||addDays(today(),30),by_name:byMe()});b.disabled=false;
+  if(error)return msg('cMsg',errText(error),'bad');$('cTopic').value='';$('cAgree').value='';await loadDocs();renderCoaching();msg('cMsg','Беседа записана. Напомню о проверке '+dmy($('cCheck').value||addDays(today(),30))+'.','ok')});
+$('cDate').addEventListener('change',()=>{if($('cDate').value)$('cCheck').value=addDays($('cDate').value,30)});
+$('cShow').addEventListener('change',renderCoaching);$('dFlt').addEventListener('change',renderDocs);
+
+// --- поощрения ---
+function renderRewards(){if($('rewards').classList.contains('hide'))return;const ed=can('rewards');const r=monthRange();renderTotals._p=1;try{renderTotals()}finally{renderTotals._p=0}
+  $('wTitle').textContent='Поощрения за '+monthName(month)+(curBranch?' · '+brName(curBranch):'');$('wForm').classList.toggle('hide',!ed);
+  const pool=visEmps().filter(e=>e.active);
+  [$('wEmp'),$('wBestEmp')].forEach(s=>{const cur=s.value;s.replaceChildren(h('option',{value:'',text:'— выберите —'}),...pool.map(e=>h('option',{value:e.id,text:e.name+(e.branch_id&&!curBranch?' · '+brName(e.branch_id):'')})));s.value=cur});
+  if(!$('wDate').value)$('wDate').value=r.end<today()?r.end:today();
+  const viol=new Set(monthEntries().map(e=>e.emp_id));
+  const clean=pool.filter(e=>!viol.has(e.id)&&(!e.hired_on||e.hired_on<=r.from)).sort((a,b)=>brName(a.branch_id).localeCompare(brName(b.branch_id),'ru')||a.name.localeCompare(b.name,'ru'));
+  const thanked=new Set(rewardsM.filter(x=>x.kind==='thanks'&&x.month===month).map(x=>x.emp_id));
+  const sel=new Set();const done=r.end<today();
+  $('wClean').replaceChildren(h('p',{class:'sub',style:'margin:0 0 8px',text:clean.length?(done?'':'Месяц ещё не закончился — список может измениться. ')+'Работали весь месяц и ни одного нарушения: '+clean.length+'.':'Пока нет сотрудников без нарушений за весь месяц.'}),
+    clean.length?h('div',{class:'tiles'},...clean.map(e=>{const has=thanked.has(e.id);const t=h('button',{type:'button',class:'tile'+(has?' off':''),disabled:has||!ed,title:has?'Благодарность уже объявлена':'',onclick:()=>{if(sel.has(e.id))sel.delete(e.id);else sel.add(e.id);t.classList.toggle('on',sel.has(e.id));go.textContent='👏 Объявить благодарность'+(sel.size?' ('+sel.size+')':'')}},h('b',{text:e.name}),h('span',{class:'t2',text:(e.position||'')+(has?' · 👏 уже':'')}),!curBranch&&e.branch_id?h('span',{class:'t3',text:brName(e.branch_id)}):'');return t})):'');
+  const go=h('button',{class:'btn',type:'button',text:'👏 Объявить благодарность',onclick:async()=>{const ids=sel.size?[...sel]:clean.filter(e=>!thanked.has(e.id)).map(e=>e.id);if(!ids.length)return;go.disabled=true;
+    const rows=ids.map(id=>{const e=empById(id);return{emp_id:id,branch_id:e.branch_id||null,kind:'thanks',text:'За месяц без нарушений — '+monthName(month),amount:0,month,date:done?r.end:today(),by_name:byMe()}});
+    const{error}=await sb.from('rewards').insert(rows);go.disabled=false;if(error)return msg('wMsg',errText(error),'bad');await loadDocs();renderRewards();msg('wMsg','Благодарность объявлена: '+rows.length+' сотр.','ok')}});
+  $('wCleanAct').replaceChildren(ed&&clean.some(e=>!thanked.has(e.id))?h('div',{style:'display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap'},go,h('span',{class:'muted',text:'Без выбора — всем из списка. Нажмите на плитки, чтобы выбрать отдельных.'})):'');
+  // лучший сотрудник месяца по филиалам
+  const brs=curBranch?[branches.find(b=>b.id===curBranch)].filter(Boolean):myBrList();
+  $('wBest').replaceChildren(...(brs.length?brs:[{id:null,name:'Все'}]).map(b=>{const got=rewardsM.find(x=>x.kind==='best'&&x.month===month&&(b.id?x.branch_id===b.id:true));const e=got&&empById(got.emp_id);
+    const sug=clean.filter(x=>!b.id||x.branch_id===b.id);
+    return h('div',{class:'tile',style:'cursor:default'},h('b',{text:b.name}),got?h('span',{class:'t2',text:'🏆 '+(e?e.name:'')}):h('span',{class:'t3',text:sug.length?'без нарушений: '+sug.length:'нет кандидатов без нарушений'}),
+      !got&&ed?h('button',{class:'mini',type:'button',style:'margin-top:4px;justify-self:start',text:'Выбрать',onclick:()=>{$('wKind').value='best';$('wEmp').value=sug[0]?.id||'';$('wText').value='Лучший сотрудник месяца — '+monthName(month)+(b.id?', филиал «'+b.name+'»':'');$('wEmp').focus();$('wForm').scrollIntoView({behavior:'smooth',block:'nearest'})}}):'')}));
+  // список
+  const list=rewardsM.filter(x=>!curBranch||x.branch_id===curBranch);const tot=list.reduce((s,x)=>s+x.amount,0);
+  $('wKpi').replaceChildren(h('div',{class:'kpi'},h('span',{text:'Поощрений'}),h('b',{text:String(list.length)})),h('div',{class:'kpi'},h('span',{text:'Благодарностей'}),h('b',{text:String(list.filter(x=>x.kind==='thanks').length)})),h('div',{class:'kpi'},h('span',{text:'Премии, всего'}),h('b',{text:money(tot)})));
+  $('wList').replaceChildren(list.length?tbl(['Дата','Сотрудник','Вид','За что','Премия','Кто',''],list.map(x=>{const e=empById(x.emp_id)||{};return h('tr',{},h('td',{text:dm(x.date)}),h('td',{},h('b',{text:e.name||'—'}),h('span',{class:'sm',text:[e.position,x.branch_id?brName(x.branch_id):''].filter(Boolean).join(' · ')})),h('td',{text:(x.kind==='best'?'🏆 ':x.kind==='bonus'?'💰 ':'👏 ')+REWARD_KIND[x.kind]}),h('td',{text:x.text||''}),h('td',{class:'n',text:x.amount?money(x.amount):'—'}),h('td',{class:'sm',text:x.by_name||''}),
+    h('td',{},ed&&(can('del_any')||x.created_by===me.id)?delBtn(async b=>{b.disabled=true;const{error}=await sb.from('rewards').delete().eq('id',x.id);if(error){b.disabled=false;return msg('wMsg',errText(error),'bad')}await loadDocs();renderRewards()}):''))}),[4]):h('p',{class:'muted',text:'В этом месяце поощрений пока нет.'}))}
+$('wKind').addEventListener('change',()=>{$('wAmtL').classList.toggle('hide',$('wKind').value==='thanks')});
+$('wForm').addEventListener('submit',async ev=>{ev.preventDefault();const e=empById($('wEmp').value);if(!e)return msg('wMsg','Выберите сотрудника.');const kind=$('wKind').value,amount=kind==='thanks'?0:Math.max(0,Math.round(+$('wAmt').value||0));
+  const x=totalsRows.find(t=>t.id===e.id&&t.hold>0);if(kind!=='thanks'&&x&&!lifts.some(l=>l.emp_id===e.id)&&!$('wForce').checked){$('wForceL').classList.remove('hide');return msg('wMsg','У '+e.name+' в этом месяце взыскание — премия недоступна. Если всё же нужно (например, взыскание снимают), поставьте галочку «Всё равно».','bad')}
+  const b=ev.submitter;b.disabled=true;const{error}=await sb.from('rewards').insert({emp_id:e.id,branch_id:e.branch_id||null,kind,text:$('wText').value.trim()||null,amount,month:($('wDate').value||today()).slice(0,7),date:$('wDate').value||today(),by_name:byMe()});b.disabled=false;
+  if(error)return msg('wMsg',errText(error),'bad');$('wText').value='';$('wAmt').value='';$('wForce').checked=false;$('wForceL').classList.add('hide');await loadDocs();renderRewards();msg('wMsg',REWARD_KIND[kind]+' — '+e.name+'.','ok')});
+
+// ---------- импорт опозданий из табеля / турникета ----------
+async function unzipEntries(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let eocd=-1;for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}
+  if(eocd<0)throw new Error('Файл не похож на Excel (.xlsx).');const n=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);const out={};
+  for(let k=0;k<n;k++){const method=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));p+=46+nl+el+cl;
+    out[name]=async()=>{const ln=dv.getUint16(lo+26,true),le=dv.getUint16(lo+28,true);const data=u.subarray(lo+30+ln+le,lo+30+ln+le+csz);
+      if(method===0)return new TextDecoder().decode(data);if(method!==8)throw new Error('Неизвестное сжатие в файле.');
+      const ds=new DecompressionStream('deflate-raw');const s=new Blob([data]).stream().pipeThrough(ds);return new TextDecoder().decode(await new Response(s).arrayBuffer())}}
+  return out}
+async function readXlsx(buf){const z=await unzipEntries(buf);const P=x=>new DOMParser().parseFromString(x,'application/xml');
+  const ss=z['xl/sharedStrings.xml']?[...P(await z['xl/sharedStrings.xml']()).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
+  let sheet=Object.keys(z).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0])[0];
+  try{const wb=P(await z['xl/workbook.xml']());const first=wb.getElementsByTagName('sheet')[0];const rid=first&&(first.getAttribute('r:id')||first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'));
+    if(rid&&z['xl/_rels/workbook.xml.rels']){const rel=[...P(await z['xl/_rels/workbook.xml.rels']()).getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid);if(rel){const t=rel.getAttribute('Target').replace(/^\/?(xl\/)?/,'');if(z['xl/'+t])sheet='xl/'+t}}}catch{}
+  if(!sheet)throw new Error('В файле нет листов.');const doc=P(await z[sheet]());const rows=[];
+  const col=r=>{let n=0;for(const ch of r.replace(/\d+/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
+  for(const row of doc.getElementsByTagName('row')){const arr=[];for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent;let val;
+      if(t==='s')val=ss[+v]??'';else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');else if(t==='str'||t==='b')val=v??'';else val=v==null?'':(isNaN(+v)?v:+v);
+      arr[col(c.getAttribute('r')||colL(arr.length))]=val}rows.push(Array.from(arr,x=>x??''))}
+  return rows}
+function readCsv(text){text=text.replace(/^\uFEFF/,'');const first=text.split(/\r?\n/).find(l=>l.trim())||'';const sep=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+  const rows=[];let row=[],cur='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}else if(ch==='"')q=true;else if(ch===sep){row.push(cur);cur=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=ch}
+  if(cur||row.length){row.push(cur);rows.push(row)}return rows.filter(r=>r.some(c=>String(c).trim()))}
+const xlDate=n=>{const d=new Date(Date.UTC(1899,11,30)+Math.floor(n)*864e5);return d.toISOString().slice(0,10)};
+const xlTime=f=>{const m=Math.round((f-Math.floor(f))*1440);return pad(Math.floor(m/60)%24)+':'+pad(m%60)};
+function attDate(v){if(typeof v==='number')return v>20000&&v<80000?xlDate(v):null;const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  m=s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);if(m){let y=+m[3];if(y<100)y+=2000;return y+'-'+pad(m[2])+'-'+pad(m[1])}return null}
+function attTime(v){if(typeof v==='number')return v>=0&&v<1?xlTime(v):v>20000?xlTime(v):null;const m=String(v).match(/(\d{1,2}):(\d{2})/);return m?pad(m[1])+':'+m[2]:null}
+const toMin=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+let attRows=[];
+function attCfg(){return{start:'09:00',grace:5,code:null,...(gcfg.attendance||{})}}
+function attLateCode(){const c=attCfg().code;return(c&&byCode(c))||catalog.find(v=>/опозд/i.test(v.name))||null}
+function renderAttSettings(){const c=attCfg();$('aStart').value=c.start;$('aGrace').value=c.grace;const sel=$('aCode');sel.replaceChildren(...catalog.map(v=>h('option',{value:v.code,text:v.code+' — '+v.name})));const lc=attLateCode();if(lc)sel.value=lc.code;
+  ['aStart','aGrace','aCode'].forEach(i=>$(i).disabled=!isEditor());$('aSave').classList.toggle('hide',!isEditor());$('attCard').classList.toggle('hide',!canWrite())}
+$('aSave').addEventListener('click',async ev=>{const att={start:$('aStart').value||'09:00',grace:Math.max(0,+$('aGrace').value||0),code:$('aCode').value||null};ev.target.disabled=true;const{error}=await sb.from('settings').update({attendance:att}).eq('id',1);ev.target.disabled=false;
+  if(error)return msg('aMsg',errText(error),'bad');gcfg.attendance=att;msg('aMsg','Настройки табеля сохранены.','ok');if(attRows.length)attRecalc()});
+$('aFile').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;$('aOut').replaceChildren(h('p',{class:'muted',text:'Читаю файл…'}));
+  try{const rows=/\.xlsx$/i.test(f.name)?await readXlsx(await f.arrayBuffer()):/\.xls$/i.test(f.name)?(()=>{throw new Error('Старый формат .xls не читается — в Excel сохраните как .xlsx или CSV.')})():readCsv(await f.text());attParse(rows)}
+  catch(e){$('aOut').replaceChildren(h('div',{class:'banner bad',text:e.message||String(e)}))}finally{ev.target.value=''}});
+function attParse(rows){const H=rows.findIndex(r=>r.some(c=>/фио|сотрудник|работник|имя|name|employee|ф\.и\.о/i.test(String(c))));
+  if(H<0)throw new Error('Не нашёл колонку с ФИО. В первой строке должны быть заголовки: «ФИО», «Дата», «Приход» (или «Время входа»).');
+  const hd=rows[H].map(c=>String(c).toLowerCase().trim());const fi=re=>hd.findIndex(c=>re.test(c));
+  const cN=fi(/фио|сотрудник|работник|имя|name|employee|ф\.и\.о/),cD=fi(/^дата|date|день|^число/),cT=fi(/приход|вход|прибыт|время прих|first|check.?in|^in$|начало раб|время$/),cDT=fi(/дата.*время|date.*time|событи|time ?stamp/),cS=fi(/начало смены|график|смена с|shift/);
+  if(cT<0&&cDT<0)throw new Error('Не нашёл колонку со временем прихода. Нужен заголовок «Приход», «Вход» или «Время входа».');
+  const first=new Map();let skipped=0;
+  for(const r of rows.slice(H+1)){const name=String(r[cN]??'').trim();if(!name){continue}let d=cD>=0?attDate(r[cD]):null,t=cT>=0?attTime(r[cT]):null;
+    if(cDT>=0&&(!d||!t)){const v=r[cDT];if(typeof v==='number'){d=d||xlDate(v);t=t||xlTime(v)}else{d=d||attDate(v);t=t||attTime(String(v).split(/\s+/).slice(1).join(' ')||v)}}
+    if(!d||!t){skipped++;continue}const k=name.toLowerCase()+'|'+d;const s=cS>=0?attTime(r[cS]):null;const o=first.get(k);if(!o||toMin(t)<toMin(o.t))first.set(k,{name,d,t,s})}
+  attRows=[...first.values()].map(x=>({...x,emp:null,why:''}));
+  for(const x of attRows){const f=findEmployee(x.name,visEmps());x.emp=f.emp||null;x.cands=f.cands||[]}
+  attRows.skipped=skipped;attRecalc()}
+async function attRecalc(){const c=attCfg(),v=attLateCode(),lim=addDays(today(),-30);
+  if(!v){$('aOut').replaceChildren(h('div',{class:'banner bad',text:'Выберите в настройках код нарушения для опоздания и нажмите «Сохранить».'}));return}
+  const ids=[...new Set(attRows.filter(x=>x.emp).map(x=>x.emp.id))];let ex=[];
+  if(ids.length){const dates=attRows.map(x=>x.d).sort();const{data}=await sb.from('entries').select('emp_id,date').eq('code',v.code).neq('status','annulled').in('emp_id',ids).gte('date',dates[0]).lte('date',dates[dates.length-1]);ex=data||[]}
+  for(const x of attRows){const st=x.s||c.start;x.late=Math.max(0,toMin(x.t)-toMin(st));x.start=st;x.ok=false;
+    if(!x.emp)x.why=x.cands.length?'несколько похожих: '+x.cands.map(e=>e.name).join(', '):'сотрудник не найден';
+    else if(x.late<=c.grace)x.why='вовремя';
+    else if(x.d>today())x.why='дата в будущем';
+    else if(x.d<lim)x.why='старше 30 дней';
+    else if(dateCheck(x.emp,x.d))x.why=dateCheck(x.emp,x.d);
+    else if(ex.some(e=>e.emp_id===x.emp.id&&e.date===x.d))x.why='уже записано';
+    else{x.why='';x.ok=true}}
+  const late=attRows.filter(x=>x.ok);attRows.sort((a,b)=>(b.ok-a.ok)||(a.why==='вовремя')-(b.why==='вовремя')||a.d.localeCompare(b.d)||a.name.localeCompare(b.name,'ru'));
+  const on=new Set(late);const btn=h('button',{class:'btn',type:'button',text:'Записать опоздания: '+late.length,disabled:!late.length,onclick:()=>attSave([...on],btn)});
+  const shown=attRows.filter(x=>$('aAll').checked||x.why!=='вовремя');
+  $('aOut').replaceChildren(h('p',{class:'sub',style:'margin:10px 0 8px',text:'В файле: '+attRows.length+' приходов (по первому за день). Опозданий к записи: '+late.length+'; вовремя: '+attRows.filter(x=>x.why==='вовремя').length+'; не найдено сотрудников: '+attRows.filter(x=>!x.emp).length+(attRows.skipped?'; строк без даты/времени: '+attRows.skipped:'')+'. Код: '+v.code+' '+v.name+', смена с '+c.start+', допуск '+c.grace+' мин.'}),
+    shown.length?tbl(['','Дата','Сотрудник (в файле → на сайте)','Приход','Опоздание','Статус'],shown.slice(0,500).map(x=>{const cb=h('input',{type:'checkbox',checked:x.ok,disabled:!x.ok,onchange:()=>{cb.checked?on.add(x):on.delete(x);btn.textContent='Записать опоздания: '+on.size;btn.disabled=!on.size}});
+      return h('tr',{class:x.ok?'':'off'},h('td',{},cb),h('td',{text:dm(x.d)}),h('td',{},x.name,x.emp&&x.emp.name!==x.name?h('span',{class:'sm',text:'→ '+x.emp.name}):''),h('td',{text:x.t+(x.s?' (смена '+x.s+')':'')}),h('td',{class:'n',text:x.late>0?x.late+' мин':'—'}),h('td',{},x.ok?h('span',{class:'ctl warn',text:'будет записано'}):h('span',{class:'sm',text:x.why})))}),[4]):'',
+    h('div',{style:'display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap'},btn,h('label',{class:'chk'},h('input',{type:'checkbox',id:'aAll2',checked:$('aAll').checked,onchange:e=>{$('aAll').checked=e.target.checked;attRecalc()}}),' показать и тех, кто пришёл вовремя')))}
+async function attSave(list,btn){if(!list.length)return;btn.disabled=true;const v=attLateCode();const rows=[];const done=[];
+  for(const x of list.sort((a,b)=>a.d.localeCompare(b.d))){const rc=repCfg(x.emp);const extra=done.filter(o=>o.emp.id===x.emp.id&&o.d<=x.d&&o.d>=addDays(x.d,-(+rc.days||30)+1)).length;
+    const r=entryRow(x.d,x.emp,v,1,byMe(),'Из табеля: приход '+x.t+', опоздание '+x.late+' мин',await repeatInfo(x.emp,v,x.d,extra));rows.push({...r,source:'import'});done.push(x)}
+  const{error}=await sb.from('entries').insert(rows);if(error){btn.disabled=false;$('aOut').append(h('div',{class:'banner bad',text:errText(error)}));return}
+  attRows=[];$('aOut').replaceChildren(h('div',{class:'banner ok',text:'Записано опозданий: '+rows.length+'. Они уже в журнале и баллах.'}));refreshEntries()}
+$('aAll').addEventListener('change',()=>{if(attRows.length)attRecalc()});
+$('aSample').addEventListener('click',ev=>{ev.preventDefault();const t=today();bkDownload('Образец табеля.xlsx',makeXlsx([['Табель',[{'ФИО':'Иванов Алексей','Дата':dmy(t),'Приход':'09:12','Начало смены':'09:00'},{'ФИО':'Петрова Мария','Дата':dmy(t),'Приход':'08:55','Начало смены':'09:00'}]]]))});
+
+function renderAll(){renderAttSettings();const ce=$('cEmp'),cv=ce.value;ce.replaceChildren(h('option',{value:'',text:'— выберите —'}),...visEmps().filter(e=>e.active).map(e=>h('option',{value:e.id,text:e.name})));ce.value=cv;if(!$('cDate').value){$('cDate').value=today();$('cCheck').value=addDays(today(),30)}renderBranchSelect();renderEmpSelect();renderViolList();updPreview();renderJournal();renderTotals();renderStaff();renderCatalog();renderSettings();renderBranches();renderAccess()}
 }
 </script>
 </body>
