@@ -581,7 +581,7 @@ td.barc{position:relative}
 
 <script>
 // версия: исправления +0.0.1, новые возможности +0.1.0, большие переделки +1.0.0
-const APP_VERSION='1.5.1';document.getElementById('appVer').textContent='версия '+APP_VERSION;
+const APP_VERSION='1.5.2';document.getElementById('appVer').textContent='версия '+APP_VERSION;
 
 {
 const SB_URL='https://ethxczunntvaoalkbuus.supabase.co';
@@ -1766,13 +1766,13 @@ function docRefuse(e){return docHead()+'<h1>Акт</h1><h2>о непредост
 function docOrder(o){const ents=allEntries.filter(e=>(o.entry_ids||[]).includes(e.id));const emp=empById(o.emp_id)||{};
   const what=o.kind==='fine'?'штрафа в размере <b>'+money(o.amount)+'</b>':ORDER_KIND_GEN[o.kind];
   return docHead()+'<h1>Приказ № '+o.num+'</h1><h2>от '+dmy(o.date)+'<br>о применении дисциплинарного взыскания</h2>'+
-  '<p>В связи с нарушением трудовой дисциплины работником '+docEsc(o.emp_name||emp.name)+(o.position||emp.position?', '+docEsc(o.position||emp.position):'')+(o.branch_id?', филиал «'+docEsc(brName(o.branch_id))+'»':'')+':</p>'+
+  '<p>В связи с нарушением трудовой дисциплины работником: '+docEsc(o.emp_name||emp.name)+(o.position||emp.position?', '+docEsc(o.position||emp.position):'')+(o.branch_id?', филиал «'+docEsc(brName(o.branch_id))+'»':'')+':</p>'+
   (ents.length?'<table><tr><th>Дата</th><th>Код</th><th>Нарушение</th><th>Баллы</th></tr>'+ents.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>'<tr><td>'+dmy(e.date)+'</td><td>'+docEsc(e.code)+'</td><td>'+docEsc(e.name)+(e.qty>1?' ×'+e.qty:'')+'</td><td>'+num(e.total)+'</td></tr>').join('')+'</table>':'')+
   (o.reason?'<p>'+docEsc(o.reason).replace(/\n/g,'<br>')+'</p>':'')+
   '<p>руководствуясь Трудовым кодексом Республики Узбекистан и правилами внутреннего трудового распорядка,</p><p><b>ПРИКАЗЫВАЮ:</b></p><ol>'+
-  '<li>Применить к '+docEsc(o.emp_name||emp.name)+' дисциплинарное взыскание в виде '+what+'.</li>'+
+  '<li>Применить дисциплинарное взыскание в виде '+what+' к работнику: '+docEsc(o.emp_name||emp.name)+'.</li>'+
   (o.kind==='fine'?'<li>Бухгалтерии удержать указанную сумму из заработной платы за '+docEsc(o.month?monthName(o.month):'текущий месяц')+' в пределах, установленных законом.</li>':'')+
-  (o.kind!=='dismissal'?'<li>В течение срока действия взыскания (один год) премии работнику не начисляются, если взыскание не будет снято досрочно.</li>':'')+
+  (o.kind!=='dismissal'?'<li>В течение срока действия взыскания (не более одного года) меры поощрения, не входящие в систему оплаты труда, к работнику не применяются, если взыскание не будет снято досрочно.</li>':'')+
   '<li>Ознакомить работника с настоящим приказом под подпись в течение трёх рабочих дней.</li></ol>'+
   '<p>Основание: '+docEsc(o.basis||'служебная запись о нарушении')+'.</p>'+
   '<div class="sig"><span>Директор: <span class="line"></span></span><span>/ <span class="line" style="min-width:140px"></span></span></div>'+
