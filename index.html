@@ -581,7 +581,7 @@ td.barc{position:relative}
 
 <script>
 // версия: исправления +0.0.1, новые возможности +0.1.0, большие переделки +1.0.0
-const APP_VERSION='1.5.0';document.getElementById('appVer').textContent='версия '+APP_VERSION;
+const APP_VERSION='1.5.1';document.getElementById('appVer').textContent='версия '+APP_VERSION;
 
 {
 const SB_URL='https://ethxczunntvaoalkbuus.supabase.co';
@@ -1731,7 +1731,7 @@ function renderHistory(){const qq=$('hSearch').value.trim().toLowerCase();const 
 
 /* ================= Документы, поощрения, табель ================= */
 let orders=[],coachings=[],rewardsM=[];
-const ORDER_KIND={remark:'замечание',reprimand:'выговор',fine:'штраф',dismissal:'увольнение'};
+const ORDER_KIND={reprimand:'выговор',fine:'штраф',dismissal:'увольнение',remark:'замечание'};const ORDER_KIND_NEW=['reprimand','fine','dismissal'];
 const ORDER_KIND_GEN={remark:'замечания',reprimand:'выговора',fine:'штрафа',dismissal:'увольнения'};
 const REWARD_KIND={thanks:'Благодарность',bonus:'Премия',best:'Лучший сотрудник месяца'};
 const docEsc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1815,20 +1815,28 @@ function renderDocs(){if($('docs').classList.contains('hide'))return;const ed=ca
 function orderForm(x){const box=$('dOrderForm');const ents=monthEntries().filter(e=>e.emp_id===x.id);
   const expl=ents.filter(e=>e.explain_text),ref=ents.filter(e=>e.explain_refused_at),req=ents.filter(e=>e.explain_req_at);
   const basis=[expl.length?'объяснительная от '+new Date(expl[0].explain_at).toLocaleDateString('ru-RU'):'',ref.length?'акт о непредоставлении объяснения от '+new Date(ref[0].explain_refused_at).toLocaleDateString('ru-RU'):'','записи о нарушениях в журнале'].filter(Boolean).join('; ');
-  const kind=h('select',{},Object.entries(ORDER_KIND).map(([k,t])=>h('option',{value:k,text:t[0].toUpperCase()+t.slice(1),selected:k==='fine'})));
+  const kind=h('select',{},ORDER_KIND_NEW.map(k=>h('option',{value:k,text:ORDER_KIND[k][0].toUpperCase()+ORDER_KIND[k].slice(1),selected:k==='fine'})));
   const amt=h('input',{type:'number',min:'0',step:'1000',value:String(Math.round(x.hold||0))});
   const date=h('input',{type:'date',value:today(),max:today()});
   const reason=h('textarea',{style:'width:100%;min-height:54px',placeholder:'Дополнительно (необязательно)'});
   const bas=h('input',{value:basis});
   kind.addEventListener('change',()=>{amt.disabled=kind.value!=='fine'});
+  const emp0=empById(x.id)||{};const capPct=+(cfgFor(x.branch_id).cap_pct??gcfg.cap_pct??30);const capSum=emp0.salary?Math.round(emp0.salary*Math.min(capPct,50)/100):0;
+  const old=ents.filter(e=>e.created_at&&(Date.now()-new Date(e.created_at))/864e5>30);
+  const law=h('div',{});const chkLaw=()=>{const a=Math.round(+amt.value||0);const w=[];
+    if(old.length)w.push('Прошло больше месяца с обнаружения: '+old.map(e=>e.code+' от '+dm(e.date)).join(', ')+'. По закону (ст. 314) за эти нарушения взыскание уже нельзя применить — снимите их из приказа или аннулируйте.');
+    if(kind.value==='fine'&&!emp0.salary)w.push('У сотрудника не указана средняя зарплата — нельзя проверить лимит штрафа (30% среднемесячной зарплаты).');
+    if(kind.value==='fine'&&capSum&&a>capSum)w.push('Штраф '+money(a)+' больше лимита '+capPct+'% зарплаты ('+money(capSum)+'). Больше 30% можно, только если такой случай прописан в правилах внутреннего трудового распорядка, и не больше 50%.');
+    law.replaceChildren(...w.map(t=>h('div',{class:'banner bad',style:'margin-bottom:8px',text:t})));return w};
+  amt.addEventListener('input',chkLaw);kind.addEventListener('change',chkLaw);
   const warn=!expl.length&&!ref.length?h('div',{class:'banner warn',style:'margin-bottom:8px',text:req.length?'Объяснение запрошено, но ещё не получено. По закону взыскание применяют после объяснения или акта об отказе (через 2 рабочих дня).':'Объяснение у сотрудника ещё не запрашивали. По закону до приказа нужно запросить письменное объяснение (2 рабочих дня) — вкладка выше «Объяснительные».'}):'';
   box.replaceChildren(h('div',{class:'tedit'},h('h3',{style:'margin:0 0 8px;font-size:14px',text:'Приказ: '+x.name+' — '+ents.length+' наруш., '+num(x.p)+' б.'}),warn,
-    h('div',{class:'frow'},h('label',{},'Вид взыскания',kind),h('label',{},'Сумма штрафа, сум',amt),h('label',{},'Дата приказа',date),h('label',{style:'grid-column:span 2'},'Основание',bas)),h('label',{style:'display:block;margin-top:8px'},'Текст',reason),
-    h('div',{style:'display:flex;gap:8px;margin-top:8px'},h('button',{class:'btn',type:'button',text:'Сохранить приказ',onclick:async ev=>{ev.target.disabled=true;const emp=empById(x.id)||{};
+    law,h('div',{class:'frow'},h('label',{},'Вид взыскания',kind),h('label',{},'Сумма штрафа, сум',amt),h('label',{},'Дата приказа',date),h('label',{style:'grid-column:span 2'},'Основание',bas)),h('label',{style:'display:block;margin-top:8px'},'Текст',reason),
+    h('div',{style:'display:flex;gap:8px;margin-top:8px'},h('button',{class:'btn',type:'button',text:'Сохранить приказ',onclick:async ev=>{const lw=chkLaw();if(lw.some(t=>t.startsWith('Штраф')))return;ev.target.disabled=true;const emp=empById(x.id)||{};
       const row={emp_id:x.id,emp_name:x.name,position:x.position||emp.position||'',branch_id:x.branch_id||null,kind:kind.value,amount:kind.value==='fine'?Math.max(0,Math.round(+amt.value||0)):0,month,date:date.value||today(),year:+(date.value||today()).slice(0,4),entry_ids:ents.map(e=>e.id),reason:reason.value.trim(),basis:bas.value.trim(),by_name:byMe()};
       const{data,error}=await sb.from('orders').insert(row).select().single();ev.target.disabled=false;if(error)return msg('dMsg',errText(error),'bad');
       box.replaceChildren();await loadDocs();renderDocs();msg('dMsg','Приказ № '+data.num+' сохранён.','ok');printDoc('Приказ № '+data.num,docOrder(data))}}),h('button',{class:'ghost',type:'button',text:'Отмена',onclick:()=>box.replaceChildren()}))));
-  box.scrollIntoView({behavior:'smooth',block:'nearest'})}
+  chkLaw();box.scrollIntoView({behavior:'smooth',block:'nearest'})}
 
 // --- беседы и планы исправления ---
 function renderCoaching(){const ed=can('docs');const t=today();
